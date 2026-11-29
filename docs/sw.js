@@ -5,7 +5,7 @@ const CACHE = 'rukphong-v2';
 const SHELL = [
   './', './index.html', './config.js', './manifest.webmanifest', './theme.css', './theme.js',
   './dashboard.html', './expense.html', './tasks.html', './notes.html',
-  './investment.html', './smart-import.html', './profile.html', './help.html',
+  './investment.html', './smart-import.html', './msg-to-sheet.html', './profile.html', './help.html',
   './icons/icon-192.png', './icons/icon-512.png',
 ];
 

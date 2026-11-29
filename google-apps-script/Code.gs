@@ -156,6 +156,7 @@ function doPost(e) {
     switch (action) {
       case 'smartClassify':    result = smartClassifyApi(record.text || '');         break;
       case 'scanSlip':         result = scanSlipApi(record);                         break;
+      case 'msgToSheet':       result = msgToSheetApi(record);                       break;
       case 'saveExpense':      result = saveExpense(record);                         break;
       case 'deleteExpense':    deleteById('expense', record.id);   result = {ok:true}; break;
       case 'saveTask':         result = saveTask(record);                            break;
@@ -789,4 +790,125 @@ function replyToLine(token, replyToken, text) {
     payload: JSON.stringify({ replyToken, messages: [{ type: 'text', text }] }),
     muteHttpExceptions: true,
   });
+}
+
+// ── MSG → SHEET (Claude Sonnet) ───────────────────────────────
+//
+//  วางข้อความ → Claude Sonnet แปลงเป็นตาราง (บทละคร / บันทึกงาน) → สร้าง Google Sheet ใหม่ใน Drive
+//
+//  Script Properties:
+//    ANTHROPIC_API_KEY  → (บังคับ) key จาก https://console.anthropic.com
+//    MSG_MODEL          → (ไม่บังคับ) ค่าเริ่มต้น claude-sonnet-5-5
+//    MSG_FOLDER_ID      → (ไม่บังคับ) ID โฟลเดอร์ใน Drive ที่จะเก็บชีตที่สร้าง
+//
+//  Called from web UI via doPost {action:'msgToSheet', record:{type, text, title}} → returns JSON.
+//  คอลัมน์ต้องตรงกับ msg-to-sheet/src/schemas.py (ฉบับ CLI)
+
+const MSG_MAX_CHARS  = 12000;   // กันข้อความยาวเกินจนกิน token มาก
+const MSG_MAX_TOKENS = 4096;
+
+const MSG_FORMATS = {
+  script: {
+    label: 'บทละคร',
+    columns: [['scene','ฉาก'], ['location_time','สถานที่/เวลา'], ['character','ตัวละคร'],
+              ['dialogue','บทพูด'], ['action','การกระทำ/ทิศทาง'], ['note','หมายเหตุ']],
+    instruction:
+      'แปลงข้อความที่ผู้ใช้ส่งมาเป็นบทละครแบบตาราง 1 แถว = 1 บทพูด หรือ 1 การกระทำ/ทิศทางเวที เรียงตามลำดับเดิม ' +
+      'ห้ามแต่งเนื้อหาเพิ่ม ห้ามตัดเนื้อหาออก ถ้าไม่มีข้อมูลในช่องใดให้ใส่สตริงว่าง ' +
+      'ใช้ภาษาเดียวกับต้นฉบับ แล้วเรียก tool save_rows เพื่อส่งผลลัพธ์',
+  },
+  worklog: {
+    label: 'บันทึกงาน',
+    columns: [['date','วันที่'], ['project','โปรเจกต์'], ['task','งานที่ทำ'], ['result','ผลลัพธ์'],
+              ['status','สถานะ'], ['owner','ผู้รับผิดชอบ'], ['hours','ชั่วโมง'], ['note','หมายเหตุ']],
+    instruction:
+      'แปลงข้อความที่ผู้ใช้ส่งมาเป็นบันทึกงานแบบตาราง 1 แถว = 1 งาน เรียงตามลำดับเดิม ' +
+      'ห้ามแต่งข้อมูลที่ไม่มีในต้นฉบับ (เช่น วันที่ ชั่วโมง ผู้รับผิดชอบ) ถ้าไม่มีข้อมูลในช่องใดให้ใส่สตริงว่าง ' +
+      'ใช้ภาษาเดียวกับต้นฉบับ แล้วเรียก tool save_rows เพื่อส่งผลลัพธ์',
+  },
+};
+
+function msgToSheetApi(r) {
+  try {
+    r = r || {};
+    const fmt  = MSG_FORMATS[r.type];
+    const text = String(r.text || '').trim();
+    if (!fmt)  return { ok: false, error: 'ชนิดไม่ถูกต้อง (script หรือ worklog)' };
+    if (!text) return { ok: false, error: 'ไม่มีข้อความ' };
+    if (text.length > MSG_MAX_CHARS)
+      return { ok: false, error: 'ข้อความยาวเกิน ' + MSG_MAX_CHARS + ' ตัวอักษร (ตอนนี้ ' + text.length + ') — แบ่งเป็นช่วงแล้วทำทีละช่วง' };
+
+    const apiKey = P.getProperty('ANTHROPIC_API_KEY');
+    if (!apiKey) return { ok: false, error: 'ยังไม่ได้ตั้งค่า ANTHROPIC_API_KEY ใน Script Properties' };
+
+    const keys = fmt.columns.map(c => c[0]);
+    const props = {};
+    keys.forEach(k => { props[k] = { type: 'string' }; });
+    const tool = {
+      name: 'save_rows',
+      description: 'บันทึกผลลัพธ์เป็นชื่อเรื่องและแถวของตาราง',
+      input_schema: {
+        type: 'object',
+        properties: {
+          title: { type: 'string', description: 'ชื่อเรื่องสั้นๆ ใช้เป็นชื่อไฟล์' },
+          rows:  { type: 'array', items: { type: 'object', properties: props, required: keys } },
+        },
+        required: ['title', 'rows'],
+      },
+    };
+
+    const res = UrlFetchApp.fetch('https://api.anthropic.com/v1/messages', {
+      method: 'post',
+      contentType: 'application/json',
+      headers: { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' },
+      payload: JSON.stringify({
+        model: P.getProperty('MSG_MODEL') || 'claude-sonnet-5-5',
+        max_tokens: MSG_MAX_TOKENS,
+        system: fmt.instruction,
+        tools: [tool],
+        tool_choice: { type: 'tool', name: 'save_rows' },
+        messages: [{ role: 'user', content: text }],
+      }),
+      muteHttpExceptions: true,
+    });
+    const code = res.getResponseCode();
+    const body = JSON.parse(res.getContentText());
+    if (code !== 200) {
+      return { ok: false, error: 'Anthropic HTTP ' + code + ': ' + ((body.error && body.error.message) || '') };
+    }
+    if (body.stop_reason === 'max_tokens')
+      return { ok: false, error: 'ผลลัพธ์ยาวเกินเพดาน ' + MSG_MAX_TOKENS + ' tokens — แบ่งข้อความเป็นช่วงสั้นลง' };
+
+    const block = (body.content || []).filter(b => b.type === 'tool_use')[0];
+    if (!block) return { ok: false, error: 'โมเดลไม่ได้ส่งผลลัพธ์กลับมาในรูปแบบ tool' };
+
+    const rows = (block.input.rows || []).map(row => keys.map(k => String(row[k] == null ? '' : row[k])));
+    if (!rows.length) return { ok: false, error: 'ไม่พบเนื้อหาที่แปลงเป็นแถวได้' };
+
+    const headers = fmt.columns.map(c => c[1]);
+    const title   = String(r.title || block.input.title || fmt.label).slice(0, 80);
+    const ss      = SpreadsheetApp.create(fmt.label + ' - ' + title);
+    const sh      = ss.getSheets()[0];
+    const range   = sh.getRange(1, 1, rows.length + 1, headers.length);
+    range.setNumberFormat('@');                        // เก็บเป็นข้อความล้วน กัน "=..." ถูกตีเป็นสูตร
+    range.setValues([headers].concat(rows));
+    sh.getRange(1, 1, 1, headers.length).setFontWeight('bold');
+    sh.setFrozenRows(1);
+
+    let warning = '';
+    const folderId = P.getProperty('MSG_FOLDER_ID');
+    if (folderId) {
+      try { DriveApp.getFileById(ss.getId()).moveTo(DriveApp.getFolderById(folderId)); }
+      catch (e) { warning = 'สร้างชีตแล้วแต่ย้ายเข้าโฟลเดอร์ไม่สำเร็จ: ' + e.message; }
+    }
+
+    return {
+      ok: true, url: ss.getUrl(), title: ss.getName(),
+      headers: headers, rows: rows, warning: warning,
+      usage: body.usage || null,
+    };
+  } catch (err) {
+    Logger.log('msgToSheetApi err: ' + err);
+    return { ok: false, error: String((err && err.message) || err) };
+  }
 }

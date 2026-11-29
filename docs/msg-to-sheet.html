@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Msg → Sheet — Rukphong</title>
+<script src="config.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: 'Inter', 'Noto Sans Thai', sans-serif; margin: 0; padding: 0; background: var(--bg); color: var(--text); }
+
+  .container { width: 90%; max-width: 1100px; margin: 28px auto; padding: 24px; background: var(--surface); border-radius: 12px; border-top: 3px solid var(--accent); box-shadow: 0 2px 12px rgba(0,0,0,0.07); }
+  h1 { font-weight: 800; color: var(--text); font-size: 1.6em; margin: 0 0 6px; text-align: center; }
+  .subtitle { text-align: center; color: var(--muted); font-size: 0.88em; margin: 0 0 20px; }
+
+  .section-header { font-weight: 700; color: var(--text); font-size: 1.1em; margin: 24px 0 12px; border-bottom: 2px solid rgba(184,150,62,0.2); padding-bottom: 8px; }
+  .form-section { background: var(--surface-2); border-radius: 8px; padding: 18px; margin-bottom: 16px; }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width:600px) { .form-row { grid-template-columns: 1fr; } }
+  .form-group { display: flex; flex-direction: column; gap: 5px; }
+  label { font-size: 0.8em; font-weight: 600; color: var(--muted); }
+  input, select, textarea {
+    padding: 8px 10px; border: 1px solid var(--border-strong); border-radius: 6px;
+    font-family: inherit; font-size: 0.88em; color: var(--text); background: var(--surface);
+  }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); }
+  textarea { resize: vertical; min-height: 220px; line-height: 1.6; }
+  .counter { font-size: 0.74em; color: var(--subtle); text-align: right; }
+  .counter.over { color: var(--danger); font-weight: 700; }
+
+  .btn { padding: 9px 20px; border-radius: 7px; font-size: 0.85em; font-weight: 700; border: none; cursor: pointer; transition: opacity .15s; font-family: inherit; }
+  .btn:hover { opacity: 0.85; }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-ghost { background: var(--bg); color: var(--muted); border: 1px solid var(--border-strong); }
+
+  .status { margin-top: 14px; padding: 10px 14px; border-radius: 8px; font-size: 0.86em; display: none; }
+  .status.show { display: block; }
+  .status.busy { background: var(--surface-3); color: var(--accent-ink); }
+  .status.err  { background: var(--danger-soft); color: var(--danger); }
+  .status.ok   { background: var(--surface-3); color: var(--text); }
+  .status a { color: var(--accent-ink); font-weight: 700; }
+
+  .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.82em; }
+  th, td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+  th { background: var(--surface-2); font-weight: 700; white-space: nowrap; }
+  td { white-space: pre-wrap; }
+  #result { display: none; }
+</style>
+<meta name="color-scheme" content="light dark">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="theme.css">
+<script src="theme.js"></script>
+</head>
+<body>
+
+<div class="container">
+  <h1>📄 Msg → Sheet</h1>
+  <p class="subtitle">วางข้อความ ให้ Claude Sonnet จัดเป็นตาราง แล้วสร้างเป็น Google Sheet ใน Drive</p>
+
+  <div class="form-section">
+    <div class="form-row">
+      <div class="form-group">
+        <label>รูปแบบ</label>
+        <select id="fType">
+          <option value="script">🎭 บทละคร</option>
+          <option value="worklog">🗂️ บันทึกงาน</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>ชื่อชีต (ไม่ใส่ = ให้ AI ตั้งให้)</label>
+        <input type="text" id="fTitle" maxlength="80" placeholder="เช่น ตอนที่ 1">
+      </div>
+      <div class="form-group" style="grid-column:1/-1">
+        <label>ข้อความ *</label>
+        <textarea id="fText" placeholder="วางข้อความที่นี่..."></textarea>
+        <div class="counter" id="counter">0 / 12000</div>
+      </div>
+    </div>
+    <div style="margin-top:14px; display:flex; gap:8px; flex-wrap:wrap;">
+      <button class="btn btn-primary" id="btnRun" onclick="run()">✨ สร้างชีต</button>
+      <button class="btn btn-ghost" onclick="clearForm()">ล้าง</button>
+    </div>
+    <div class="status" id="status"></div>
+  </div>
+
+  <div id="result">
+    <div class="section-header">ผลลัพธ์ (<span id="rowCount">0</span> แถว)</div>
+    <div class="table-wrap"><table id="resTable"></table></div>
+  </div>
+</div>
+
+<script>
+const MAX_CHARS = 12000;   // ต้องตรงกับ MSG_MAX_CHARS ใน Code.gs
+const $ = id => document.getElementById(id);
+
+function setStatus(kind, html) {
+  const el = $('status');
+  el.className = 'status show ' + kind;
+  el.innerHTML = html;
+}
+
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function updateCounter() {
+  const n = $('fText').value.length;
+  const c = $('counter');
+  c.textContent = n + ' / ' + MAX_CHARS;
+  c.classList.toggle('over', n > MAX_CHARS);
+}
+
+function renderTable(headers, rows) {
+  const t = $('resTable');
+  t.innerHTML = '<thead><tr>' + headers.map(h => '<th>' + esc(h) + '</th>').join('') + '</tr></thead>' +
+    '<tbody>' + rows.map(r => '<tr>' + r.map(c => '<td>' + esc(c) + '</td>').join('') + '</tr>').join('') + '</tbody>';
+  $('rowCount').textContent = rows.length;
+  $('result').style.display = 'block';
+}
+
+async function run() {
+  const text = $('fText').value.trim();
+  if (!text) { setStatus('err', 'กรุณาวางข้อความก่อน'); return; }
+  if (text.length > MAX_CHARS) { setStatus('err', 'ข้อความยาวเกิน ' + MAX_CHARS + ' ตัวอักษร — แบ่งเป็นช่วงแล้วทำทีละช่วง'); return; }
+
+  const btn = $('btnRun');
+  btn.disabled = true;
+  $('result').style.display = 'none';
+  setStatus('busy', '⏳ กำลังแปลงและสร้างชีต (ใช้เวลาประมาณ 10–60 วินาที)...');
+
+  const j = await gsPost('msgToSheet', { type: $('fType').value, text, title: $('fTitle').value.trim() });
+  btn.disabled = false;
+
+  if (!j || !j.ok) {
+    setStatus('err', '❌ ' + esc((j && j.error) || 'เชื่อมต่อ Apps Script ไม่ได้ (ตรวจ GS_URL ใน config.js และ Deploy เวอร์ชันล่าสุด)'));
+    return;
+  }
+  const u = j.usage ? ' · tokens เข้า ' + j.usage.input_tokens + ' / ออก ' + j.usage.output_tokens : '';
+  setStatus('ok', '✅ สร้างชีตแล้ว: <a href="' + esc(j.url) + '" target="_blank" rel="noopener">' + esc(j.title) + '</a>' + esc(u) +
+    (j.warning ? '<br>⚠️ ' + esc(j.warning) : ''));
+  renderTable(j.headers, j.rows);
+}
+
+function clearForm() {
+  $('fText').value = '';
+  $('fTitle').value = '';
+  $('status').className = 'status';
+  $('result').style.display = 'none';
+  updateCounter();
+}
+
+$('fText').addEventListener('input', updateCounter);
+updateCounter();
+</script>
+</body>
+</html>

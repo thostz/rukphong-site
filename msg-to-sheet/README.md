@@ -3,7 +3,8 @@
 วางข้อความ → Claude **Sonnet** (API) แปลงเป็นตาราง → สร้าง **Google Sheet** ใน Drive
 เน้น 2 รูปแบบ: **บทละคร** (`script`) และ **บันทึกงาน** (`worklog`)
 
-> โฟลเดอร์นี้แยกอิสระจากส่วนอื่นของ repo `rukphong-site` — ไม่ใช้ไฟล์หรือ dependency ร่วมกัน
+> โฟลเดอร์นี้คือ **CLI (Python)** และแยกอิสระจากส่วนอื่นของ repo
+> ส่วน **หน้าเว็บ** อยู่ที่ `docs/msg-to-sheet.html` (เมนู Msg → Sheet) และทำงานผ่าน `google-apps-script/Code.gs` (action `msgToSheet`) — คอลัมน์ใน `Code.gs` ต้องตรงกับ `src/schemas.py`
 
 ## ภาพรวมการทำงาน
 
