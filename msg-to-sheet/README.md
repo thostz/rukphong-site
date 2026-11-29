@@ -5,6 +5,7 @@
 
 > โฟลเดอร์นี้คือ **CLI (Python)** และแยกอิสระจากส่วนอื่นของ repo
 > ส่วน **หน้าเว็บ** อยู่ที่ `docs/msg-to-sheet.html` (เมนู Msg → Sheet) และทำงานผ่าน `google-apps-script/Code.gs` (action `msgToSheet`) — คอลัมน์ใน `Code.gs` ต้องตรงกับ `src/schemas.py`
+> หน้าเว็บมีอีกโหมด **ไฟล์ JSON สำหรับ Infor CloudSuite WMS** (action `msgToJson`): วางข้อมูล + ตัวอย่าง request body จาก API Gateway Documentation แล้วได้ไฟล์ `.json` ให้ดาวน์โหลด (ไม่ได้ส่งเข้า WMS) โหมดนี้ไม่มีใน CLI
 
 ## ภาพรวมการทำงาน
 

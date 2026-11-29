@@ -46,7 +46,17 @@
   th, td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
   th { background: var(--surface-2); font-weight: 700; white-space: nowrap; }
   td { white-space: pre-wrap; }
-  #result { display: none; }
+  #result, #jsonResult { display: none; }
+  [hidden] { display: none !important; }
+  .hint { font-size: 0.74em; color: var(--subtle); }
+  textarea.mono, pre.mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.82em; line-height: 1.5; }
+  textarea.mono { min-height: 140px; }
+  pre.mono { margin: 0; padding: 12px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; overflow: auto; max-height: 460px; white-space: pre; }
+  .msgbox { margin: 0 0 10px; padding: 10px 14px 10px 28px; border-radius: 8px; font-size: 0.84em; }
+  .msgbox.warn { background: var(--danger-soft); color: var(--danger); }
+  .msgbox.info { background: var(--surface-3); color: var(--text); }
+  .msgbox li { margin: 2px 0; }
+  .btn-row { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0 0; }
 </style>
 <meta name="color-scheme" content="light dark">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -63,16 +73,37 @@
 
   <div class="form-section">
     <div class="form-row">
-      <div class="form-group">
+      <div class="form-group" style="grid-column:1/-1">
+        <label>ผลลัพธ์</label>
+        <select id="fMode" onchange="setMode()">
+          <option value="sheet">📊 Google Sheet (บทละคร / บันทึกงาน)</option>
+          <option value="json">📦 ไฟล์ JSON สำหรับ Infor CloudSuite WMS</option>
+        </select>
+      </div>
+      <div class="form-group" id="gType">
         <label>รูปแบบ</label>
         <select id="fType">
           <option value="script">🎭 บทละคร</option>
           <option value="worklog">🗂️ บันทึกงาน</option>
         </select>
       </div>
-      <div class="form-group">
+      <div class="form-group" id="gTitle">
         <label>ชื่อชีต (ไม่ใส่ = ให้ AI ตั้งให้)</label>
         <input type="text" id="fTitle" maxlength="80" placeholder="เช่น ตอนที่ 1">
+      </div>
+      <div class="form-group" id="gWms" hidden style="grid-column:1/-1">
+        <label>ธุรกรรม WMS</label>
+        <select id="fWms" onchange="loadTpl()">
+          <option value="receipt">รับสินค้า (Receipt)</option>
+          <option value="shipment">จัดส่ง (Shipment)</option>
+          <option value="adjustment">ปรับสต็อก (Inventory adjustment)</option>
+          <option value="item">ข้อมูลหลักสินค้า (Item master)</option>
+        </select>
+      </div>
+      <div class="form-group" id="gTpl" hidden style="grid-column:1/-1">
+        <label>ตัวอย่างโครงสร้าง JSON ของธุรกรรมนี้ *</label>
+        <textarea class="mono" id="fTpl" spellcheck="false" placeholder='วาง request body ตัวอย่างจาก ION API Gateway → Documentation ของ tenant เช่น { "field": "value", ... }'></textarea>
+        <div class="hint">AI จะจัดข้อมูลให้ตรง key และชนิดข้อมูลตามตัวอย่างนี้เท่านั้น จำไว้ในเบราว์เซอร์นี้แยกตามธุรกรรม · ข้อมูลที่วางจะถูกส่งไปยัง Anthropic API เพื่อแปลง</div>
       </div>
       <div class="form-group" style="grid-column:1/-1">
         <label>ข้อความ *</label>
@@ -90,6 +121,18 @@
   <div id="result">
     <div class="section-header">ผลลัพธ์ (<span id="rowCount">0</span> แถว)</div>
     <div class="table-wrap"><table id="resTable"></table></div>
+  </div>
+
+  <div id="jsonResult">
+    <div class="section-header">ผลลัพธ์ JSON (<span id="recCount">0</span> record)</div>
+    <ul class="msgbox warn" id="jsonWarn" hidden></ul>
+    <ul class="msgbox info" id="jsonNotes" hidden></ul>
+    <pre class="mono" id="jsonOut"></pre>
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="downloadJson()">⬇️ ดาวน์โหลด .json</button>
+      <button class="btn btn-ghost" onclick="copyJson()">คัดลอก</button>
+    </div>
+    <p class="hint" style="margin-top:8px">ไฟล์นี้ยังไม่ได้ถูกส่งเข้า WMS ตรวจทานก่อนนำไปใช้ · 1 record = ไฟล์เป็น object, หลาย record = ไฟล์เป็น array</p>
   </div>
 </div>
 
@@ -122,7 +165,7 @@ function renderTable(headers, rows) {
   $('result').style.display = 'block';
 }
 
-async function run() {
+async function runSheet() {
   const text = $('fText').value.trim();
   if (!text) { setStatus('err', 'กรุณาวางข้อความก่อน'); return; }
   if (text.length > MAX_CHARS) { setStatus('err', 'ข้อความยาวเกิน ' + MAX_CHARS + ' ตัวอักษร — แบ่งเป็นช่วงแล้วทำทีละช่วง'); return; }
@@ -150,9 +193,95 @@ function clearForm() {
   $('fTitle').value = '';
   $('status').className = 'status';
   $('result').style.display = 'none';
+  $('jsonResult').style.display = 'none';
   updateCounter();
 }
 
+// ── โหมด JSON สำหรับ WMS ──────────────────────────────────────
+const MAX_TPL = 8000;   // ต้องตรงกับ MSG_MAX_TEMPLATE_CHARS ใน Code.gs
+let _jsonText = '';
+
+const isJson = () => $('fMode').value === 'json';
+
+function run() { return isJson() ? runJson() : runSheet(); }
+
+function setMode() {
+  const j = isJson();
+  $('gType').hidden = j; $('gTitle').hidden = j;
+  $('gWms').hidden = !j; $('gTpl').hidden = !j;
+  $('btnRun').textContent = j ? '🔄 แปลงเป็น JSON' : '✨ สร้างชีต';
+  $('status').className = 'status';
+  $('result').style.display = 'none';
+  $('jsonResult').style.display = 'none';
+  if (j) loadTpl();
+}
+
+const tplKey = () => 'wmsTpl_' + $('fWms').value;
+function loadTpl() {
+  try { $('fTpl').value = localStorage.getItem(tplKey()) || ''; } catch (e) { $('fTpl').value = ''; }
+}
+function saveTpl() {
+  try { localStorage.setItem(tplKey(), $('fTpl').value); } catch (e) { /* ไม่มี storage ก็ใช้งานได้ */ }
+}
+
+function fillList(id, items) {
+  const el = $(id);
+  el.hidden = !items.length;
+  el.innerHTML = items.map(s => '<li>' + esc(s) + '</li>').join('');
+}
+
+async function runJson() {
+  const text = $('fText').value.trim();
+  const tpl  = $('fTpl').value.trim();
+  if (!text) { setStatus('err', 'กรุณาวางข้อมูลก่อน'); return; }
+  if (text.length > MAX_CHARS) { setStatus('err', 'ข้อมูลยาวเกิน ' + MAX_CHARS + ' ตัวอักษร — แบ่งเป็นช่วงแล้วทำทีละช่วง'); return; }
+  if (!tpl) { setStatus('err', 'ต้องวางตัวอย่างโครงสร้าง JSON ของธุรกรรมนี้ก่อน (ดูจาก API Gateway → Documentation)'); return; }
+  if (tpl.length > MAX_TPL) { setStatus('err', 'ตัวอย่างโครงสร้างยาวเกิน ' + MAX_TPL + ' ตัวอักษร'); return; }
+  try {
+    const t = JSON.parse(tpl);
+    if (!t || typeof t !== 'object' || Array.isArray(t)) throw new Error('ต้องเป็น JSON object (ขึ้นต้นด้วย { )');
+  } catch (e) { setStatus('err', 'ตัวอย่างโครงสร้างไม่ใช่ JSON ที่ถูกต้อง: ' + esc(e.message)); return; }
+
+  const btn = $('btnRun');
+  btn.disabled = true;
+  $('jsonResult').style.display = 'none';
+  setStatus('busy', '⏳ กำลังแปลง (ใช้เวลาประมาณ 10–60 วินาที)...');
+
+  const j = await gsPost('msgToJson', { type: $('fWms').value, text, template: tpl });
+  btn.disabled = false;
+
+  if (!j || !j.ok) {
+    setStatus('err', '❌ ' + esc((j && j.error) || 'เชื่อมต่อ Apps Script ไม่ได้ (ตรวจ GS_URL ใน config.js และ Deploy เวอร์ชันล่าสุด)'));
+    return;
+  }
+  _jsonText = JSON.stringify(j.records.length === 1 ? j.records[0] : j.records, null, 2);
+  $('jsonOut').textContent = _jsonText;
+  $('recCount').textContent = j.records.length;
+  fillList('jsonWarn', j.warnings || []);
+  fillList('jsonNotes', j.notes || []);
+  const u = j.usage ? ' · tokens เข้า ' + j.usage.input_tokens + ' / ออก ' + j.usage.output_tokens : '';
+  setStatus('ok', '✅ แปลงแล้ว ' + j.records.length + ' record' + esc(u));
+  $('jsonResult').style.display = 'block';
+}
+
+function downloadJson() {
+  if (!_jsonText) return;
+  const d = new Date(), p = n => String(n).padStart(2, '0');
+  const name = 'wms-' + $('fWms').value + '-' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) +
+               '-' + p(d.getHours()) + p(d.getMinutes()) + '.json';
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([_jsonText], { type: 'application/json' }));
+  a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+function copyJson() {
+  const sel = () => { const r = document.createRange(); r.selectNodeContents($('jsonOut')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); };
+  if (navigator.clipboard) navigator.clipboard.writeText(_jsonText).catch(sel); else sel();
+}
+
+$('fTpl').addEventListener('input', saveTpl);
 $('fText').addEventListener('input', updateCounter);
 updateCounter();
 </script>
