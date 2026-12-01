@@ -10,94 +10,61 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-/* Consultant Office — pixel building: 3 floors (Lobby / departments / work-type rooms).
-   Click a character → chat + assigned tasks. Lobby board → Activities (tasks, work log, chat feed).
+/* Consultant Office — one floor plan: 8 rooms joined by a corridor and doors.
+   Characters walk the corridor (BFS on a tile grid) when they consult, meet or hand off work.
+   Static layer (floors, walls, furniture) is a canvas; characters and hotspots are DOM on top.
    Data lives in the same Google Sheet via Apps Script (config.js → gsGet / gsPost). */
 :root{--bg:#efe6d2;--ink:#2a2233;--mute:#6d6275;--panel:#fffaf0;--line:#2a2233;--wall:#f2d9a6;--wall2:#e6c88d;
  --acc:#1f8a8a;--hot:#d4553b;--ok:#2e9a57;--warn:#d98a1e;--sky:#8fd3f4;--city:#6fa7c7;--shadow:#0003}
 @media(prefers-color-scheme:dark){:root{--bg:#17131f;--ink:#efe6d8;--mute:#a99fb3;--panel:#221c2c;--line:#0b0910;--wall:#3a2f4a;--wall2:#2f2640;
  --hot:#ff7a5c;--ok:#4fcf86;--warn:#f1aa3d;--sky:#1c2350;--city:#2b3570;--shadow:#0008}}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 'Noto Sans Thai',system-ui,sans-serif;overflow-x:clip}
-.px{font-family:Silkscreen,monospace}
-button{font:inherit;color:inherit}
 [hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 'Noto Sans Thai',system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit}
 .app{display:grid;grid-template-columns:minmax(0,1fr)}
 @media(min-width:1000px){.app.open{grid-template-columns:minmax(0,1fr) 440px}}
 
 /* ── top: facade ── */
-.facade{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:14px 20px;padding:18px max(3vw,14px);
- background:repeating-linear-gradient(90deg,var(--wall) 0 32px,var(--wall2) 32px 36px);border-bottom:8px solid var(--line)}
-.win{flex:none;width:120px;height:78px;border:6px solid var(--line);background:linear-gradient(var(--sky) 58%,var(--city) 58%);position:relative}
-.win::before{content:"";position:absolute;left:50%;top:0;bottom:0;width:6px;background:var(--line)}
-.sign{background:var(--line);color:#f7e6b5;padding:10px 16px;border:4px solid var(--acc);box-shadow:6px 6px 0 var(--shadow)}
-.sign h1{margin:0;font:700 clamp(18px,3vw,30px)/1.05 Silkscreen,monospace;letter-spacing:1px}
-.sign p{margin:4px 0 0;font-size:13px;color:#cfe9e6}
+.facade{display:flex;flex-wrap:wrap;align-items:center;gap:12px 18px;padding:14px max(2.5vw,12px);
+ background:repeating-linear-gradient(90deg,var(--wall) 0 32px,var(--wall2) 32px 36px);border-bottom:6px solid var(--line)}
+.sign{background:var(--line);color:#f7e6b5;padding:8px 14px;border:4px solid var(--acc);box-shadow:5px 5px 0 var(--shadow)}
+.sign h1{margin:0;font:700 clamp(17px,2.8vw,28px)/1.05 Silkscreen,monospace;letter-spacing:1px}
+.sign p{margin:4px 0 0;font-size:12.5px;color:#cfe9e6}
 .stats{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}
-.stat{background:var(--panel);border:3px solid var(--line);padding:4px 10px;min-width:84px;box-shadow:3px 3px 0 var(--shadow)}
-.stat b{display:block;font:700 20px/1.1 Silkscreen,monospace}
+.stat{background:var(--panel);border:3px solid var(--line);padding:3px 10px;min-width:80px;box-shadow:3px 3px 0 var(--shadow)}
+.stat b{display:block;font:700 19px/1.1 Silkscreen,monospace}
 .stat span{font-size:12px;color:var(--mute)}
 .stat.hot b{color:var(--hot)}.stat.warn b{color:var(--warn)}.stat.ok b{color:var(--ok)}
+.hint{margin:0;padding:8px max(2.5vw,12px);font-size:13px;color:var(--mute)}
 
-/* ── building ── */
-.building{padding:8px max(3vw,14px) 40px}
-.floor{margin-top:18px}
-.flabel{display:flex;align-items:center;gap:10px;margin:0 0 8px;font:700 13px Silkscreen,monospace;color:var(--mute)}
-.flabel::after{content:"";flex:1;height:4px;background:var(--line);opacity:.25}
-.rooms{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
-.room{border:5px solid var(--line);background:var(--line);box-shadow:6px 6px 0 var(--shadow);display:flex;flex-direction:column}
-.room.wide{grid-column:1/-1}
-.rooms.two{grid-template-columns:repeat(auto-fit,minmax(max(300px,40%),1fr))}
-.rwall{display:flex;align-items:center;gap:8px;padding:8px 10px;background:var(--rw)}
-.rsign{background:var(--line);color:#fff;padding:3px 8px;font:700 12px Silkscreen,monospace;letter-spacing:.5px}
-.rsub{font-size:12.5px;color:#2a2233;font-weight:600}
-.rcount{margin-left:auto;font:700 11px Silkscreen,monospace;background:#fff;color:#2a2233;border:2px solid var(--line);padding:1px 6px}
-.stage{flex:1;display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-end;gap:8px 4px;padding:16px 8px 14px;
- background:repeating-linear-gradient(0deg,var(--f1) 0 22px,var(--f2) 22px 24px);min-height:220px}
-
-/* station */
-.st{position:relative;width:140px;height:188px;background:none;border:0;padding:0;cursor:pointer}
-.st:focus-visible,.prop:focus-visible{outline:4px dashed var(--acc);outline-offset:4px}
-.rug{position:absolute;left:8px;right:8px;bottom:0;height:52px;background:#0002}
-.st.on .rug{background:color-mix(in srgb,var(--acc) 55%,transparent)}
-.spr{position:absolute;left:50%;bottom:56px;width:66px;height:88px;transform:translateX(-50%);animation:bob 1.6s steps(2) infinite}
-.spr svg{width:100%;height:100%;display:block}
-@keyframes bob{50%{transform:translateX(-50%) translateY(-3px)}}
-.desk{position:absolute;left:10px;right:10px;bottom:14px;height:56px;background:#8a5a3b;border:4px solid var(--line);box-shadow:inset 0 9px 0 #a8714a}
-.mon{position:absolute;left:28px;bottom:60px;width:40px;height:26px;background:var(--line);z-index:2}
-.mon::after{content:"";position:absolute;inset:3px;background:var(--acc);opacity:.85}
-.st.busy .mon::after{animation:blink .5s steps(2) infinite}
-@keyframes blink{50%{opacity:.25}}
-.mug{position:absolute;right:30px;bottom:60px;width:11px;height:11px;background:#fff;border:3px solid var(--line);z-index:2}
-.tag{position:absolute;left:50%;bottom:-6px;transform:translateX(-50%);white-space:nowrap;background:var(--panel);border:3px solid var(--line);padding:1px 7px;font-size:12.5px;font-weight:600;z-index:3}
-.tag b{display:block;font:700 10px/1.2 Silkscreen,monospace;color:var(--acc)}
-.badge{position:absolute;right:14px;top:4px;z-index:4;background:var(--hot);color:#fff;border:3px solid var(--line);font:700 11px Silkscreen,monospace;padding:0 5px;display:none}
+/* ── map ── */
+.mapwrap{overflow-x:auto;padding:4px max(2.5vw,12px) 28px}
+.map{position:relative;margin:0 auto;box-shadow:6px 6px 0 var(--shadow)}
+.map canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}
+.hs{position:absolute;background:none;border:0;padding:0;cursor:pointer;z-index:2}
+.hs:focus-visible,.ag:focus-visible{outline:3px dashed var(--hot);outline-offset:2px}
+.hs:hover{background:#fff3}
+.rs{position:absolute;z-index:3;display:flex;align-items:center;gap:6px;white-space:nowrap;pointer-events:none}
+.rs b{font:700 var(--fs,10px)/1 Silkscreen,monospace;color:#fff;background:var(--line);padding:2px 5px;letter-spacing:.5px}
+.rs span{font:700 var(--fs,10px)/1 Silkscreen,monospace;background:#fff;color:#2a2233;border:2px solid var(--line);padding:1px 4px}
+.rs.click{pointer-events:auto;cursor:pointer;background:none;border:0;padding:0}
+.rs.click b{background:var(--acc)}
+.rs.click:focus-visible{outline:3px dashed var(--hot)}
+.np{position:absolute;z-index:4;transform:translateX(-50%);white-space:nowrap;background:var(--panel);border:2px solid var(--line);padding:0 5px;
+ font:600 var(--fs,10px)/1.4 'Noto Sans Thai',sans-serif;pointer-events:none}
+.ag{position:absolute;background:none;border:0;padding:0;cursor:pointer;transition:left .09s linear,top .09s linear}
+.map.nojump .ag{transition:none}
+.ag svg{width:100%;height:100%;display:block;animation:bob 1.6s steps(2) infinite}
+.ag.walk svg{animation-duration:.34s}
+@keyframes bob{50%{transform:translateY(-6%)}}
+.ag.on::after{content:"";position:absolute;left:10%;right:10%;bottom:-8%;height:14%;background:var(--acc);opacity:.6;z-index:-1}
+.badge{position:absolute;right:-12%;top:-4%;background:var(--hot);color:#fff;border:2px solid var(--line);font:700 10px/1.2 Silkscreen,monospace;padding:0 4px;display:none}
 .badge.show{display:block}
-.bub{position:absolute;left:50%;top:0;transform:translateX(-20%);background:var(--panel);border:3px solid var(--line);padding:2px 7px;font-size:12px;white-space:nowrap;z-index:5;opacity:0;transition:opacity .2s}
-.st:hover .bub,.st.on .bub,.st.busy .bub{opacity:1}
-
-/* props (decor + lobby board) */
-.prop{position:relative;width:120px;height:150px;flex:none;background:none;border:0;padding:0}
-.prop.board{cursor:pointer;width:150px}
-.pl{position:absolute;left:50%;transform:translateX(-50%)}
-.cork{bottom:44px;width:128px;height:92px;background:#c48a4a;border:5px solid var(--line);box-shadow:inset 0 0 0 4px #a06a33}
-.cork i{position:absolute;width:26px;height:22px;border:2px solid var(--line)}
-.ptxt{bottom:8px;white-space:nowrap;background:var(--acc);color:#fff;border:3px solid var(--line);padding:1px 8px;font:700 11px Silkscreen,monospace}
-.plant{bottom:0;width:34px;height:40px;background:#b5562f;border:4px solid var(--line)}
-.plant::before{content:"";position:absolute;left:-14px;bottom:34px;width:54px;height:54px;background:#3f9a4a;border:4px solid var(--line);box-shadow:inset -8px -8px 0 #2f7a3a}
-.sofa{bottom:0;width:110px;height:44px;background:#5a6fb0;border:4px solid var(--line);box-shadow:inset 0 -14px 0 #46589a}
-.table{bottom:6px;width:116px;height:64px;background:#8a5a3b;border:4px solid var(--line);box-shadow:inset 0 10px 0 #a8714a}
-.wb{bottom:30px;width:112px;height:80px;background:#fdfdf8;border:5px solid #9aa0a8;outline:4px solid var(--line)}
-.wb::before{content:"";position:absolute;left:10px;top:12px;width:60px;height:4px;background:#2f6fd0;box-shadow:0 12px 0 #d0402f,10px 24px 0 #2e9a57}
-.screen{bottom:34px;width:110px;height:70px;background:#132;border:5px solid var(--line)}
-.screen::before{content:"";position:absolute;inset:8px;background:repeating-linear-gradient(0deg,#3c6 0 3px,transparent 3px 9px);opacity:.8}
-.alarm{bottom:110px;width:26px;height:16px;background:var(--hot);border:4px solid var(--line);animation:blink 1s steps(2) infinite}
-.proj{bottom:30px;width:118px;height:82px;background:#f4f4f0;border:5px solid var(--line)}
-.proj::before{content:"";position:absolute;left:14px;top:14px;width:50px;height:36px;background:var(--acc);opacity:.5}
-.rack{bottom:0;width:48px;height:120px;background:#3a3a46;border:4px solid var(--line);box-shadow:inset 0 0 0 4px #2a2a33}
-.rack::before{content:"";position:absolute;left:8px;right:8px;top:10px;height:4px;background:#3c6;box-shadow:0 14px 0 #3c6,0 28px 0 #fc3,0 42px 0 #3c6,0 56px 0 #3c6,0 70px 0 #fc3}
-.gantt{bottom:34px;width:112px;height:76px;background:#fff;border:5px solid var(--line)}
-.gantt::before{content:"";position:absolute;left:8px;top:8px;width:40px;height:8px;background:var(--acc);box-shadow:20px 14px 0 var(--warn),46px 28px 0 var(--hot),30px 42px 0 var(--ok)}
+.bub{position:absolute;left:50%;bottom:100%;transform:translate(-50%,-4px);background:var(--panel);border:2px solid var(--line);padding:1px 7px;
+ font:500 12px/1.35 'Noto Sans Thai',sans-serif;white-space:nowrap;opacity:0;transition:opacity .15s;pointer-events:none;max-width:220px;overflow:hidden;text-overflow:ellipsis}
+.ag:hover .bub,.ag.talk .bub,.ag.busy .bub{opacity:1}
+.ag:hover,.ag.talk,.ag.busy{z-index:60!important}
 
 /* ── side panel ── */
 .panel{display:none;flex-direction:column;background:var(--panel);border-left:5px solid var(--line);height:100vh;position:sticky;top:0}
@@ -150,19 +117,25 @@ details{margin-top:6px}summary{cursor:pointer;font-size:13px;color:var(--acc);fo
 .sum div{border:3px solid var(--line);padding:4px 8px;background:var(--bg)}.sum b{display:block;font:700 18px Silkscreen,monospace}.sum span{font-size:12px;color:var(--mute)}
 .toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--line);color:#fff;padding:8px 14px;border:3px solid var(--hot);z-index:50;font-size:14px;display:none;max-width:92vw}
 .toast.show{display:block}
-@media(max-width:600px){.win{display:none}.stats{margin-left:0}.st{width:128px}.rooms{grid-template-columns:minmax(0,1fr)}.frm .row{grid-template-columns:minmax(0,1fr)}}
-@media(prefers-reduced-motion:reduce){.spr,.st.busy .mon::after,.alarm{animation:none}}
+
+.who{display:flex;flex-wrap:wrap;gap:6px}
+.who label{display:flex;align-items:center;gap:6px;border:2px solid var(--line);background:var(--panel);padding:4px 8px;font-size:13.5px;color:var(--ink);font-weight:500;cursor:pointer}
+.who input{width:18px;height:18px;padding:0}
+.ho{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.ho select{width:auto;font-size:14px;padding:4px 6px;border-width:2px}
+@media(max-width:600px){.stats{margin-left:0}.frm .row{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.ag svg{animation:none}.ag{transition:none}}
 </style>
 </head>
 <body>
 <div class="app" id="app">
   <main>
     <header class="facade">
-      <div class="win" aria-hidden="true"></div>
-      <div class="sign"><h1>CONSULTANT OFFICE</h1><p>ทีมที่ปรึกษา AI · คลิกตัวละครเพื่อคุย/สั่งงาน · บอร์ดที่ Lobby = Activities</p></div>
+      <div class="sign"><h1>CONSULTANT OFFICE</h1><p>ทีมที่ปรึกษา AI · 8 ห้อง เชื่อมกันด้วยทางเดิน</p></div>
       <div class="stats" id="stats"></div>
     </header>
-    <div class="building" id="building"></div>
+    <p class="hint">คลิกตัวละคร = คุย / สั่งงาน · คลิกป้ายหรือโต๊ะห้องประชุม = นัดประชุม · บอร์ดใน Lobby = Activities</p>
+    <div class="mapwrap"><div class="map" id="map"><canvas id="cv" aria-label="แผนผังออฟฟิศ"></canvas></div></div>
   </main>
   <aside class="panel" id="panel" aria-label="แผงด้านข้าง">
     <div class="ph"><div class="av" id="pav"></div><div><h2 id="pname"></h2><small id="psub"></small></div><span class="sp"></span>
@@ -183,47 +156,71 @@ const CAP={0:"............",1:"..KKKKKKKK..",2:".KKKKKKKKKK."};
 const GLASS={4:"..SGGSSGGS.."};
 const pal=(H,S,T,K,P)=>({H,S,T,K,P,E:"#1a1a1a",M:"#b8505a",B:"#1a1a1a",G:"#1a1a1a"});
 
+// ── Floor plan (tiles) ───────────────────────────────────────
+// 37×24: top rooms y1–9, wall y10 with doors, corridor y11–12, wall y13 with doors, bottom rooms y14–22
+const W=37,H=24;
 const ROOMS=[
- {id:"lobby",floor:1,name:"LOBBY",sub:"ต้อนรับ · Activities",rw:"#9fd6cf",f1:"#d8cdb8",f2:"#c9bda6",wide:true,props:["plant","board","sofa"]},
- {id:"pmo",floor:2,name:"PMO",sub:"บริหารโครงการ",rw:"#f4c27a",f1:"#c99a62",f2:"#b98a55",props:["gantt"]},
- {id:"func",floor:2,name:"FUNCTIONAL",sub:"ERP / WMS",rw:"#9ed39a",f1:"#bfa27c",f2:"#ae916c",props:["plant"]},
- {id:"tech",floor:2,name:"TECHNICAL",sub:"Integration · Data",rw:"#a9b7e8",f1:"#8d8f9c",f2:"#7e808d",props:["rack"]},
- {id:"train",floor:2,name:"TRAINING & DOCS",sub:"อบรม · เอกสาร",rw:"#e7b0d0",f1:"#c99a62",f2:"#b98a55",props:["proj"]},
- {id:"meet",floor:3,name:"MEETING ROOM",sub:"ประชุม · MOM",rw:"#f2e08a",f1:"#9c7a5a",f2:"#8c6c4e",props:["table"]},
- {id:"work",floor:3,name:"WORKSHOP",sub:"Requirement · Fit-gap",rw:"#f5b38a",f1:"#c4ab88",f2:"#b39a78",props:["wb"]},
- {id:"war",floor:3,name:"WAR ROOM",sub:"Go-live · Hypercare",rw:"#f08a7e",f1:"#6e6a78",f2:"#615d6b",props:["alarm","screen"]}];
-const FLOORS={1:"ชั้น 1 · ส่วนกลาง",2:"ชั้น 2 · แผนก",3:"ชั้น 3 · ห้องตามประเภทงาน"};
+ {id:"pmo",  x:1, y:1, name:"PMO",            sub:"บริหารโครงการ",       f1:"#c99a62",f2:"#bb8c56"},
+ {id:"func", x:10,y:1, name:"FUNCTIONAL",     sub:"ERP / WMS",            f1:"#bfa27c",f2:"#b0936e"},
+ {id:"tech", x:19,y:1, name:"TECHNICAL",      sub:"Integration · Data",   f1:"#8d8f9c",f2:"#80828f"},
+ {id:"train",x:28,y:1, name:"TRAINING & DOCS",sub:"อบรม · เอกสาร",       f1:"#c99a62",f2:"#bb8c56"},
+ {id:"lobby",x:1, y:14,name:"LOBBY",          sub:"ต้อนรับ · Activities", f1:"#d8cdb8",f2:"#cbbfa8"},
+ {id:"meet", x:10,y:14,name:"MEETING ROOM",   sub:"ประชุม · MOM",         f1:"#9c7a5a",f2:"#8f6e50",meet:true},
+ {id:"work", x:19,y:14,name:"WORKSHOP",       sub:"Requirement · Fit-gap",f1:"#c4ab88",f2:"#b69d7a",meet:true},
+ {id:"war",  x:28,y:14,name:"WAR ROOM",       sub:"Go-live · Hypercare",  f1:"#6e6a78",f2:"#635f6d",meet:true}];
+ROOMS.forEach(r=>{r.w=8;r.h=9;r.top=r.y===1});
+// furniture: blocks walking. kind decides how it is drawn
+const FURN=[
+ {k:"gantt",x:7,y:1,w:2,h:2},{k:"plant",x:16,y:1,w:2,h:1},{k:"plant",x:10,y:8,w:1,h:1},{k:"rack",x:25,y:1,w:2,h:2},{k:"proj",x:31,y:1,w:3,h:1},
+ {k:"board",x:7,y:15,w:2,h:2,act:true},{k:"sofa",x:1,y:21,w:3,h:1},{k:"plant",x:8,y:22,w:1,h:1},
+ {k:"table",x:11,y:19,w:4,h:2,room:"meet"},{k:"wb",x:19,y:14,w:3,h:1},{k:"table",x:20,y:19,w:4,h:2,room:"work"},
+ {k:"screens",x:28,y:14,w:3,h:1},{k:"table",x:29,y:19,w:4,h:2,room:"war"}];
 
 const AGENTS=[
- {id:"recept",room:"lobby",name:"คุณมิว",en:"RECEPTION",role:"ผู้ช่วยต้อนรับ",say:"ให้ช่วยหาใครคะ?",c:pal("#6b3a2a","#f3cfae","#1f8a8a","#fff","#2f4b5c"),hair:LONG,
+ {id:"recept",room:"lobby",home:[4,16],name:"คุณมิว",en:"RECEPTION",role:"ผู้ช่วยต้อนรับ",say:"ให้ช่วยหาใครคะ?",c:pal("#6b3a2a","#f3cfae","#1f8a8a","#fff","#2f4b5c"),hair:LONG,
   sys:"คุณคือผู้ช่วยต้อนรับของออฟฟิศที่ปรึกษา ช่วยตอบคำถามทั่วไป และแนะนำว่าควรไปถามใคร: คุณพิม (PMO) วางแผน/risk/status, คุณเคน (Functional) process ERP/WMS, คุณต้น (Technical) integration/data/SQL, คุณฝน (Trainer) อบรม/UAT, คุณนิด (Doc) อีเมล/รายงาน, คุณโอ๊ต (Meeting) MOM/action items, คุณเจ (Workshop) requirement/fit-gap, คุณบอส (War Room) go-live/incident",
   ex:["เรื่องนี้ควรถามใคร?","สรุปว่าออฟฟิศนี้ช่วยอะไรได้บ้าง"]},
- {id:"pm",room:"pmo",name:"คุณพิม",en:"PROJECT MANAGER",role:"Project Manager",say:"วางแผนให้ไหม?",c:pal("#3b2416","#f1c9a5","#2f4b7c","#f4f1e8","#26324a"),hair:LONG,
+ {id:"pm",room:"pmo",home:[4,3],name:"คุณพิม",en:"PROJECT MANAGER",role:"Project Manager",say:"วางแผนให้ไหม?",c:pal("#3b2416","#f1c9a5","#2f4b7c","#f4f1e8","#26324a"),hair:LONG,
   sys:"คุณคือ Project Manager อาวุโสของบริษัทที่ปรึกษา ERP/WMS ช่วยเรื่องวางแผนโครงการ timeline, milestone, RAID (risk/issue), status report, stakeholder และ cutover/go-live planning",
   ex:["ร่าง status report รายสัปดาห์","ทำ risk register สำหรับ go-live","แผน cutover 2 สัปดาห์สุดท้าย"]},
- {id:"erp",room:"func",name:"คุณเคน",en:"ERP / WMS",role:"ERP/WMS Functional Consultant",say:"ถาม process ได้เลย",c:pal("#111","#e9b98f","#1f8a8a","#0f4f4f","#3d3d4a"),glass:true,
+ {id:"erp",room:"func",home:[13,3],name:"คุณเคน",en:"ERP / WMS",role:"ERP/WMS Functional Consultant",say:"ถาม process ได้เลย",c:pal("#111","#e9b98f","#1f8a8a","#0f4f4f","#3d3d4a"),glass:true,
   sys:"คุณคือ Functional Consultant ด้าน Infor ERP (CloudSuite Industrial/CSIE) และ Infor WMS ช่วยเรื่อง business process (P2P, O2C, Inventory, Production, Warehouse inbound/outbound/picking/wave), fit-gap, configuration และ best practice",
   ex:["อธิบาย flow outbound ใน WMS","ทำ fit-gap template","ตั้งค่า lot tracking ควรคิดอะไรบ้าง"]},
- {id:"tech",room:"tech",name:"คุณต้น",en:"TECHNICAL",role:"Technical Consultant",say:"integration มาเลย",c:pal("#5a3a22","#d9a27a","#3c3c46","#d4553b","#22222a"),
+ {id:"tech",room:"tech",home:[22,3],name:"คุณต้น",en:"TECHNICAL",role:"Technical Consultant",say:"integration มาเลย",c:pal("#5a3a22","#d9a27a","#3c3c46","#d4553b","#22222a"),
   sys:"คุณคือ Technical Consultant ด้าน ERP/WMS ช่วยเรื่อง integration (Infor ION, API, EDI), data migration, SQL, report, customization, interface spec และ troubleshooting",
   ex:["ร่าง interface spec","checklist data migration","SQL หายอดคงคลังตาม lot"]},
- {id:"train",room:"train",name:"คุณฝน",en:"TRAINER",role:"Trainer",say:"เตรียมคอร์สให้!",c:pal("#8a3b2a","#f3cfae","#e0a43a","#fff3d6","#4a3a6a"),hair:LONG,
+ {id:"train",room:"train",home:[30,4],name:"คุณฝน",en:"TRAINER",role:"Trainer",say:"เตรียมคอร์สให้!",c:pal("#8a3b2a","#f3cfae","#e0a43a","#fff3d6","#4a3a6a"),hair:LONG,
   sys:"คุณคือ Trainer ด้านระบบ ERP/WMS ช่วยออกแบบหลักสูตรอบรม (Super User / End User), training agenda, แบบฝึกหัด, UAT script, quiz และคู่มือผู้ใช้แบบทีละขั้นตอน",
   ex:["agenda อบรม Super User 2 วัน","UAT script งานรับสินค้า","quiz 10 ข้อหลังอบรม"]},
- {id:"doc",room:"train",name:"คุณนิด",en:"DOC WRITER",role:"Document / Report Writer",say:"ร่างเอกสารให้นะ",c:pal("#2a2a3a","#f0c7a0","#7a4ea0","#e8dcf5","#2e2a3a"),glass:true,
+ {id:"doc",room:"train",home:[34,4],name:"คุณนิด",en:"DOC WRITER",role:"Document / Report Writer",say:"ร่างเอกสารให้นะ",c:pal("#2a2a3a","#f0c7a0","#7a4ea0","#e8dcf5","#2e2a3a"),glass:true,
   sys:"คุณคือ Document/Report Writer ของทีมที่ปรึกษา ช่วยเขียนอีเมลลูกค้า, รายงาน, proposal, SOP และขัดเกลาภาษาไทย/อังกฤษให้เป็นมืออาชีพ",
   ex:["ร่างอีเมลขอเลื่อน UAT","แปลรายงานเป็นอังกฤษ","ทำ SOP จากขั้นตอนนี้"]},
- {id:"meet",room:"meet",name:"คุณโอ๊ต",en:"FACILITATOR",role:"Meeting Facilitator",say:"วางโน้ตประชุมมา",c:pal("#222","#e3ad86","#4a7a3a","#d8eccc","#2f3a2a"),cap:true,
+ {id:"meet",room:"meet",home:[16,16],name:"คุณโอ๊ต",en:"FACILITATOR",role:"Meeting Facilitator",say:"วางโน้ตประชุมมา",c:pal("#222","#e3ad86","#4a7a3a","#d8eccc","#2f3a2a"),cap:true,
   sys:"คุณคือ Meeting Facilitator ช่วยเตรียม agenda, สรุป MOM จากโน้ตหรือ transcript, แยก decision / action item (ผู้รับผิดชอบ + กำหนดส่ง) / open issue ให้ชัด",
   ex:["สรุป MOM จากโน้ตนี้","ทำ agenda ประชุม steering committee","แยก action items จากข้อความนี้"]},
- {id:"ws",room:"work",name:"คุณเจ",en:"WORKSHOP",role:"Workshop Facilitator",say:"ออกแบบ workshop กัน",c:pal("#c98a2a","#f1c9a5","#d06a2a","#ffe3c8","#3a2e24"),
+ {id:"ws",room:"work",home:[25,16],name:"คุณเจ",en:"WORKSHOP",role:"Workshop Facilitator",say:"ออกแบบ workshop กัน",c:pal("#c98a2a","#f1c9a5","#d06a2a","#ffe3c8","#3a2e24"),
   sys:"คุณคือ Workshop Facilitator ด้าน ERP/WMS ช่วยออกแบบและดำเนิน requirement workshop, process mapping (AS-IS/TO-BE), รายการคำถามสำหรับ key user, fit-gap session และสรุปผล workshop",
   ex:["คำถาม workshop งาน inbound","แผน workshop TO-BE 3 วัน","template สรุปผล fit-gap"]},
- {id:"war",room:"war",name:"คุณบอส",en:"WAR ROOM",role:"Go-live / Hypercare Lead",say:"มีอะไรด่วน?",c:pal("#1a1a1a","#d9a27a","#8a2a2a","#ffd36b","#1f1f24"),cap:true,
+ {id:"war",room:"war",home:[34,16],name:"คุณบอส",en:"WAR ROOM",role:"Go-live / Hypercare Lead",say:"มีอะไรด่วน?",c:pal("#1a1a1a","#d9a27a","#8a2a2a","#ffd36b","#1f1f24"),cap:true,
   sys:"คุณคือ Go-live / Hypercare Lead ประจำ War Room ช่วย triage incident (severity, ผลกระทบ, workaround, ผู้รับผิดชอบ), cutover checklist, go/no-go criteria, การสื่อสารสถานะกับลูกค้าในช่วงวิกฤต",
   ex:["triage issue นี้ให้หน่อย","go/no-go checklist","ร่างข้อความแจ้ง incident ถึงลูกค้า"]}];
+// desks sit one row below each home tile, 3 tiles wide
+AGENTS.forEach(a=>FURN.push({k:"desk",x:a.home[0]-1,y:a.home[1]+1,w:3,h:1,agent:a.id}));
+const MEET_DEFAULT={meet:["pm","doc"],work:["erp","train"],war:["pm","tech"]};
 const COMMON="\n\nกติกา: ตอบเป็นภาษาไทยเว้นแต่ผู้ใช้เขียนภาษาอังกฤษ ตอบตรงประเด็น กระชับ ใช้ข้อย่อยเมื่อช่วยให้อ่านง่าย (ไม่ใช้ตาราง markdown) ถ้าคำถามไม่ชัดให้ถามกลับก่อน ห้ามเดา ห้ามแต่งตัวเลขหรือข้อเท็จจริงของลูกค้าเอง";
 const STATUS={todo:"ค้าง",inprog:"กำลังทำ",done:"เสร็จ"};
+
+// grid: 0 wall, 1 room floor, 2 corridor, 3 door; blocked = furniture
+const G=[...Array(H)].map(()=>Array(W).fill(0)),RID=[...Array(H)].map(()=>Array(W).fill(null)),BLK=new Set();
+ROOMS.forEach(r=>{for(let y=r.y;y<r.y+r.h;y++)for(let x=r.x;x<r.x+r.w;x++){G[y][x]=1;RID[y][x]=r.id}
+ const dy=r.top?r.y+r.h:r.y-1;G[dy][r.x+3]=3;G[dy][r.x+4]=3});
+for(let y=11;y<=12;y++)for(let x=1;x<W-1;x++)G[y][x]=2;
+FURN.forEach(f=>{for(let y=f.y;y<f.y+f.h;y++)for(let x=f.x;x<f.x+f.w;x++)BLK.add(x+","+y)});
+const walkable=(x,y)=>x>=0&&y>=0&&x<W&&y<H&&G[y][x]>0&&!BLK.has(x+","+y);
+function bfs(from,goal){const k=p=>p[0]+","+p[1],prev=new Map([[k(from),null]]),q=[from];
+ while(q.length){const c=q.shift();if(c[0]===goal[0]&&c[1]===goal[1]){const path=[];let p=c;while(p&&k(p)!==k(from)){path.unshift(p);p=prev.get(k(p))}return path}
+  for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const n=[c[0]+dx,c[1]+dy];if(!walkable(n[0],n[1])||prev.has(k(n)))continue;prev.set(k(n),c);q.push(n)}}
+ return null}
 
 const sprite=a=>{const rows=BODY.slice();for(const m of [a.hair,a.cap&&CAP,a.glass&&GLASS])if(m)for(const k in m)rows[k]=m[k];
  let r="";rows.forEach((row,y)=>[...row].forEach((ch,x)=>{if(ch!==".")r+=`<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="${a.c[ch]||"#000"}"/>`}));
@@ -233,42 +230,88 @@ const fmt=s=>esc(s).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").replace(/^#{1,4}\s*/gm
 const $=id=>document.getElementById(id);
 const agent=id=>AGENTS.find(a=>a.id===id);
 const room=id=>ROOMS.find(r=>r.id===id);
+const hostOf=rid=>AGENTS.find(a=>a.room===rid);
 const today=()=>new Date(Date.now()+7*36e5).toISOString().slice(0,10);
+const stamp=()=>today()+" "+new Date().toLocaleTimeString("en-GB",{timeZone:"Asia/Bangkok",hour:"2-digit",minute:"2-digit"});
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const RM=matchMedia("(prefers-reduced-motion: reduce)");
 function toast(t){const el=$("toast");el.textContent=t;el.classList.add("show");clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove("show"),3500)}
 
 // ── State ────────────────────────────────────────────────────
-const S={tasks:[],logs:[],chats:{},feed:[],busy:{},view:null,tab:"chat",fRoom:"",fStatus:"open"};
+const S={tasks:[],logs:[],chats:{},feed:[],busy:{},view:null,tab:"chat",fRoom:"",fStatus:"open",t:24,pos:{},away:{}};
+AGENTS.forEach(a=>S.pos[a.id]=a.home.slice());
 
-// ── Building render ──────────────────────────────────────────
-const PROP={plant:'<span class="pl plant"></span>',sofa:'<span class="pl sofa"></span>',table:'<span class="pl table"></span>',wb:'<span class="pl wb"></span>',
- screen:'<span class="pl screen"></span>',alarm:'<span class="pl alarm"></span>',proj:'<span class="pl proj"></span>',rack:'<span class="pl rack"></span>',gantt:'<span class="pl gantt"></span>'};
-function station(a){return `<button class="st" type="button" data-agent="${a.id}" aria-label="คุยกับ ${a.name} ${a.role}">
- <span class="rug"></span><span class="bub">${a.say}</span><span class="badge" data-badge="${a.id}"></span><span class="spr">${sprite(a)}</span>
- <span class="mon"></span><span class="mug"></span><span class="desk"></span><span class="tag"><b>${a.en}</b>${a.name}</span></button>`}
-function propHtml(p){
- if(p==="board")return `<button class="prop board" type="button" data-act="1" aria-label="เปิดบอร์ด Activities"><span class="pl cork">
-  <i style="left:8px;top:8px;background:#fff6a8"></i><i style="left:42px;top:12px;background:#a8e6ff"></i><i style="left:78px;top:6px;background:#ffc2d1"></i>
-  <i style="left:20px;top:44px;background:#c8f5c0"></i><i style="left:62px;top:46px;background:#fff6a8"></i></span><span class="pl ptxt">ACTIVITIES</span></button>`;
- const parts=p==="alarm"?PROP.alarm:PROP[p];return `<span class="prop" aria-hidden="true">${parts}</span>`}
-function renderBuilding(){
- $("building").innerHTML=[1,2,3].map(f=>`<section class="floor"><h2 class="flabel">${FLOORS[f]}</h2><div class="rooms${f===2?" two":""}">${
-  ROOMS.filter(r=>r.floor===f).map(r=>{const ag=AGENTS.filter(a=>a.room===r.id);const props=r.props.filter(p=>p!=="alarm");
-   return `<div class="room${r.wide?" wide":""}" style="--rw:${r.rw};--f1:${r.f1};--f2:${r.f2}">
-   <div class="rwall"><span class="rsign">${r.name}</span><span class="rsub">${r.sub}</span><span class="rcount" data-rcount="${r.id}">0 งาน</span></div>
-   <div class="stage">${r.props.includes("alarm")?'<span class="prop" style="width:40px" aria-hidden="true">'+PROP.alarm+'</span>':""}
-   ${props.slice(0,1).map(propHtml).join("")}${ag.map(station).join("")}${props.slice(1).map(propHtml).join("")}</div></div>`}).join("")}</div></section>`).join("");
+// ── Canvas: floors, walls, furniture ─────────────────────────
+const DARK=matchMedia("(prefers-color-scheme: dark)");
+function draw(){const t=S.t,cv=$("cv"),c=cv.getContext("2d");cv.width=W*t;cv.height=H*t;c.imageSmoothingEnabled=false;
+ const o=Math.max(1,Math.round(t/12)),R=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h))};
+ const box=(x,y,w,h,fill,edge)=>{R(x,y,w,h,"#2a2233");R(x+o,y+o,w-2*o,h-2*o,fill);if(edge)R(x+o,y+o,w-2*o,Math.max(o,h*.22),edge)};
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){const g=G[y][x],px=x*t,py=y*t;
+  if(g===1){const r=room(RID[y][x]);R(px,py,t,t,y%2?r.f2:r.f1);R(px,py+t-o,t,o,"#0001")}
+  else if(g===2||g===3){R(px,py,t,t,(x+y)%2?"#d6cebd":"#cdc4b1");if(g===3){R(px,py,t,o*2,"#7a5a3b");R(px,py+t-o*2,t,o*2,"#7a5a3b")}}
+  else{R(px,py,t,t,"#2a2233");R(px,py,t,t*.35,"#4a3f58")}}
+ // corridor runner
+ R(t,11.35*t,(W-2)*t,1.3*t,"#b9605033");
+ for(const f of FURN){const x=f.x*t,y=f.y*t,w=f.w*t,h=f.h*t;
+  if(f.k==="desk"){box(x+o,y+t*.1,w-2*o,h*.8,"#8a5a3b","#a8714a");const mx=x+w/2-t*.42;box(mx,y-t*.25,t*.84,t*.55,"#1f8a8a");R(x+w-t*.6,y+t*.18,t*.28,t*.28,"#fff")}
+  else if(f.k==="table")box(x+o,y+o,w-2*o,h-2*o,"#8a5a3b","#a8714a");
+  else if(f.k==="plant"){for(let i=0;i<f.w;i++){const px=x+i*t;box(px+t*.25,y+t*.5,t*.5,t*.48,"#b5562f");box(px+t*.08,y+t*.02,t*.84,t*.6,"#3f9a4a","#5cb866")}}
+  else if(f.k==="sofa")box(x+o,y+t*.15,w-2*o,h*.8,"#5a6fb0","#7286c4");
+  else if(f.k==="rack"){box(x+t*.4,y,t*1.2,h,"#3a3a46");for(let i=0;i<6;i++)R(x+t*.6,y+t*.25+i*t*.28,t*.8,o*2,i%3?"#3c6":"#fc3")}
+  else if(f.k==="gantt"){box(x,y+t*.1,w,h*.85,"#fff");[["#1f8a8a",.1,.2,.8],["#d98a1e",.5,.4,.9],["#d4553b",.8,.6,.8],["#2e9a57",.4,.8,1]].forEach(([col,x0,yy,len])=>R(x+w*x0*.6,y+h*yy*.8,w*.35*len,t*.18,col))}
+  else if(f.k==="proj"){box(x,y,w,h*.9,"#f4f4f0");R(x+t*.4,y+t*.2,w*.45,h*.5,"#1f8a8a88")}
+  else if(f.k==="board"){box(x,y,w,h,"#c48a4a","#a06a33");["#fff6a8","#a8e6ff","#ffc2d1","#c8f5c0"].forEach((col,i)=>box(x+t*.2+(i%2)*t*.85,y+t*.45+Math.floor(i/2)*t*.7,t*.6,t*.5,col))}
+  else if(f.k==="wb"){box(x,y,w,h*.9,"#fdfdf8");R(x+t*.4,y+t*.3,w*.5,o*2,"#2f6fd0");R(x+t*.4,y+t*.55,w*.35,o*2,"#d0402f")}
+  else if(f.k==="screens"){for(let i=0;i<f.w;i++){box(x+i*t+o,y,t-2*o,h*.8,"#132");R(x+i*t+t*.25,y+t*.25,t*.5,o*2,"#3c6");R(x+i*t+t*.25,y+t*.45,t*.35,o*2,"#3c6")}R(x+w-t*.35,y-t*.1,t*.3,t*.22,"#d4553b")}}
+ if(DARK.matches){c.fillStyle="rgba(12,8,28,.3)";c.fillRect(0,0,cv.width,cv.height)}}
+
+// ── DOM layer: room signs, hotspots, nameplates, characters ──
+function buildMap(){const m=$("map");
+ m.insertAdjacentHTML("beforeend",ROOMS.map(r=>{const tag=r.meet?"button":"div";
+  return `<${tag} class="rs${r.meet?" click":""}" data-sign="${r.id}"${r.meet?` type="button" aria-label="นัดประชุมที่ ${r.name}"`:""}><b>${r.name}</b><span data-rcount="${r.id}">0</span></${tag}>`}).join("")
+ +FURN.filter(f=>f.act||f.k==="table").map(f=>`<button class="hs" type="button" data-furn="${FURN.indexOf(f)}" ${f.act?'data-act="1" aria-label="เปิดบอร์ด Activities"':`data-meetroom="${f.room}" aria-label="นัดประชุมที่ ${room(f.room).name}"`}></button>`).join("")
+ +AGENTS.map(a=>`<span class="np" data-np="${a.id}">${a.name}</span>`).join("")
+ +AGENTS.map(a=>`<button class="ag" type="button" data-agent="${a.id}" aria-label="คุยกับ ${a.name} ${a.role}">${sprite(a)}<span class="badge" data-badge="${a.id}"></span><span class="bub" data-bub="${a.id}">${a.say}</span></button>`).join(""));
 }
+function layout(){const wrap=document.querySelector(".mapwrap"),cs=getComputedStyle(wrap),avail=wrap.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight);
+ const t=Math.max(18,Math.min(40,Math.floor(avail/W)));if(t===S.t&&$("cv").width)return;S.t=t;
+ const m=$("map");m.classList.add("nojump");m.style.width=W*t+"px";m.style.height=H*t+"px";m.style.setProperty("--fs",Math.max(9,Math.round(t*.4))+"px");draw();
+ ROOMS.forEach(r=>{const el=document.querySelector(`[data-sign="${r.id}"]`);const sy=r.top?r.y-1:r.y+r.h;el.style.left=(r.x*t+2)+"px";el.style.top=(sy*t+t*.18)+"px"});
+ FURN.forEach((f,i)=>{const el=document.querySelector(`[data-furn="${i}"]`);if(!el)return;Object.assign(el.style,{left:f.x*t+"px",top:f.y*t+"px",width:f.w*t+"px",height:f.h*t+"px"})});
+ AGENTS.forEach(a=>{const np=document.querySelector(`[data-np="${a.id}"]`);np.style.left=(a.home[0]*t+t/2)+"px";np.style.top=((a.home[1]+2)*t-t*.15)+"px";place(a.id)});
+ requestAnimationFrame(()=>m.classList.remove("nojump"))}
+function place(id){const t=S.t,[x,y]=S.pos[id],el=document.querySelector(`[data-agent="${id}"]`),w=t*1.15,h=t*1.53;
+ Object.assign(el.style,{width:w+"px",height:h+"px",left:(x*t+t/2-w/2)+"px",top:((y+1)*t-h-t*.1)+"px",zIndex:10+y});el.dataset.tile=x+","+y}
+
+// ── Walking ──────────────────────────────────────────────────
+const occupied=except=>new Set(AGENTS.filter(a=>a.id!==except).map(a=>(S.target[a.id]||S.pos[a.id]).join(",")));
+S.target={};
+function freeNear(start,self,inRoom){// nearest walkable, unoccupied tile to start (BFS on walkable tiles)
+ const occ=occupied(self),seen=new Set([start.join(",")]),q=[start];
+ while(q.length){const c=q.shift();if(walkable(...c)&&!occ.has(c.join(","))&&(!inRoom||RID[c[1]][c[0]]===inRoom)&&!(c[0]===start[0]&&c[1]===start[1]))return c;
+  for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const n=[c[0]+dx,c[1]+dy];if(n[0]<0||n[1]<0||n[0]>=W||n[1]>=H||seen.has(n.join(",")))continue;seen.add(n.join(","));if(G[n[1]][n[0]]>0)q.push(n)}}
+ return null}
+async function walkTo(id,goal){if(!goal)return;S.target[id]=goal;const path=bfs(S.pos[id],goal)||[];const el=document.querySelector(`[data-agent="${id}"]`);
+ if(RM.matches){S.pos[id]=goal;place(id);return}
+ el.classList.add("walk");for(const p of path){S.pos[id]=p;place(id);await sleep(90)}el.classList.remove("walk");delete S.target[id]}
+const goHome=id=>walkTo(id,agent(id).home.slice());
+function say(id,text,ms=2200){const el=document.querySelector(`[data-agent="${id}"]`),b=document.querySelector(`[data-bub="${id}"]`);b.textContent=text;el.classList.add("talk");
+ clearTimeout(el._t);el._t=setTimeout(()=>{el.classList.remove("talk");b.textContent=S.busy[id]?"กำลังทำงาน…":agent(id).say},ms)}
+function setBusy(id,on){S.busy[id]=on;const el=document.querySelector(`[data-agent="${id}"]`);if(!el)return;el.classList.toggle("busy",!!on);
+ if(!el.classList.contains("talk"))document.querySelector(`[data-bub="${id}"]`).textContent=on?"กำลังทำงาน…":agent(id).say}
+async function visit(from,tos,line1,line2){// from walks next to each of `tos` in one trip, they talk, then from walks home
+ for(const to of [].concat(tos)){await walkTo(from,freeNear(S.pos[to],from));say(from,line1,1500);await sleep(800);say(to,typeof line2==="function"?line2(to):line2,1500);await sleep(900)}
+ await goHome(from)}
+
+// ── Counts ───────────────────────────────────────────────────
 function renderCounts(){
  const open=S.tasks.filter(t=>t.status!=="done");
- AGENTS.forEach(a=>{const n=open.filter(t=>t.agent===a.id).length,b=document.querySelector(`[data-badge="${a.id}"]`);if(b){b.textContent=n;b.classList.toggle("show",n>0)}});
- ROOMS.forEach(r=>{const el=document.querySelector(`[data-rcount="${r.id}"]`);if(el)el.textContent=open.filter(t=>t.room===r.id).length+" งาน"});
- const wk=weekHours();
+ AGENTS.forEach(a=>{const n=open.filter(t=>t.agent===a.id).length,b=document.querySelector(`[data-badge="${a.id}"]`);b.textContent=n;b.classList.toggle("show",n>0)});
+ ROOMS.forEach(r=>{document.querySelector(`[data-rcount="${r.id}"]`).textContent=open.filter(t=>t.room===r.id).length+" งาน"});
  $("stats").innerHTML=`<div class="stat hot"><b>${S.tasks.filter(t=>t.status==="todo").length}</b><span>งานค้าง</span></div>
   <div class="stat warn"><b>${S.tasks.filter(t=>t.status==="inprog").length}</b><span>กำลังทำ</span></div>
   <div class="stat ok"><b>${S.tasks.filter(t=>t.status==="done").length}</b><span>เสร็จ</span></div>
-  <div class="stat"><b>${wk.toFixed(1)}</b><span>ชม. สัปดาห์นี้</span></div>`;
- document.querySelectorAll(".st").forEach(s=>s.classList.toggle("busy",!!S.busy[s.dataset.agent]));
-}
+  <div class="stat"><b>${weekHours().toFixed(1)}</b><span>ชม. สัปดาห์นี้</span></div>`}
 function weekHours(){const d=new Date(today()+"T00:00:00Z"),dow=(d.getUTCDay()+6)%7;d.setUTCDate(d.getUTCDate()-dow);const mon=d.toISOString().slice(0,10);
  return S.logs.filter(l=>String(l.date).slice(0,10)>=mon).reduce((s,l)=>s+(Number(l.hours)||0),0)}
 
@@ -277,57 +320,68 @@ async function loadAll(){
  const [t,l]=await Promise.all([gsGet("officetasks"),gsGet("officelogs")]);
  if(t.ok)S.tasks=t.data||[];if(l.ok)S.logs=l.data||[];
  if(!t.ok||!l.ok)toast("โหลดข้อมูลจาก Google Sheet ไม่ได้ — ตรวจว่า deploy Apps Script เวอร์ชันใหม่แล้ว");
- renderCounts();if(S.view)renderPanel();
-}
+ renderCounts();if(S.view)renderPanel()}
 async function saveTask(t){const r=await gsPost("saveOfficeTask",t);if(!r.ok||!r.id){toast("บันทึกงานไม่สำเร็จ");return null}
- t.id=r.id;const i=S.tasks.findIndex(x=>x.id===t.id);if(i>=0)S.tasks[i]=t;else S.tasks.push(t);renderCounts();return t}
+ t={...t,id:r.id};const i=S.tasks.findIndex(x=>x.id===t.id);if(i>=0)S.tasks[i]=t;else S.tasks.push(t);renderCounts();return t}
 
 // ── Panel ────────────────────────────────────────────────────
-function openAgent(id){S.view={type:"agent",id};S.tab="chat";
- document.querySelectorAll(".st").forEach(s=>s.classList.toggle("on",s.dataset.agent===id));
- $("app").classList.add("open");renderPanel();
+function mark(id){document.querySelectorAll(".ag").forEach(s=>s.classList.toggle("on",s.dataset.agent===id))}
+function openAgent(id){S.view={type:"agent",id};S.tab="chat";mark(id);$("app").classList.add("open");renderPanel();layout();
  if(!S.chats[id]){S.chats[id]=null;gsGet("officechat",{agent:id}).then(r=>{S.chats[id]=r.ok?r.data||[]:[];if(!r.ok)toast("โหลดประวัติแชทไม่ได้");if(S.view&&S.view.id===id)renderPanel()})}}
-function openAct(){S.view={type:"act"};S.tab="tasks";document.querySelectorAll(".st").forEach(s=>s.classList.remove("on"));$("app").classList.add("open");renderPanel();
- gsGet("officechat").then(r=>{if(r.ok){S.feed=r.data||[];if(S.view&&S.view.type==="act"&&S.tab==="feed")renderPanel()}})}
-function closePanel(){S.view=null;$("app").classList.remove("open");document.querySelectorAll(".st").forEach(s=>s.classList.remove("on"))}
+function openAct(){S.view={type:"act"};S.tab="tasks";mark(null);$("app").classList.add("open");renderPanel();layout();refreshFeed()}
+function openRoom(rid){S.view={type:"room",id:rid};S.tab="meet";mark(null);$("app").classList.add("open");renderPanel();layout()}
+function refreshFeed(){gsGet("officechat").then(r=>{if(r.ok){S.feed=r.data||[];if(S.view&&S.view.type==="act"&&S.tab==="feed")renderPanel()}})}
+function closePanel(){S.view=null;$("app").classList.remove("open");mark(null);layout()}
 function setTabs(list){$("ptabs").innerHTML=list.map(([k,t])=>`<button class="tab" role="tab" type="button" data-tab="${k}" aria-selected="${S.tab===k}">${t}</button>`).join("")}
 
-function renderPanel(){const v=S.view;if(!v)return;
+function renderPanel(){const v=S.view;if(!v)return;$("compose").hidden=true;
  if(v.type==="agent"){const a=agent(v.id),r=room(a.room),mine=S.tasks.filter(t=>t.agent===a.id);
   $("pav").innerHTML=sprite(a);$("pname").textContent=a.name;$("psub").textContent=a.role+" · "+r.name;
   setTabs([["chat","แชท"],["tasks",`งานที่มอบหมาย (${mine.filter(t=>t.status!=="done").length})`]]);
-  $("compose").hidden=S.tab!=="chat";
-  S.tab==="chat"?renderChat(a):renderAgentTasks(a,mine);
+  $("compose").hidden=S.tab!=="chat";S.tab==="chat"?renderChat(a):renderAgentTasks(a,mine);
+ }else if(v.type==="room"){const r=room(v.id),h=hostOf(v.id),list=S.tasks.filter(t=>t.room===r.id);
+  $("pav").innerHTML=sprite(h);$("pname").textContent=r.name;$("psub").textContent=r.sub+" · ผู้ดำเนินการ "+h.name;
+  setTabs([["meet","นัดประชุม"],["hist",`งานของห้องนี้ (${list.length})`]]);
+  S.tab==="meet"?renderMeet(r,h):($("pbody").innerHTML=list.length?list.slice().reverse().map(t=>taskCard(t,true)).join(""):'<p class="empty">ยังไม่มีงานหรือการประชุมในห้องนี้</p>');
  }else{
   $("pav").innerHTML="";$("pname").textContent="Activities";$("psub").textContent="งาน · Log การทำงาน · แชทล่าสุด";
-  setTabs([["tasks","งานทั้งหมด"],["log","Log การทำงาน"],["feed","แชทล่าสุด"]]);$("compose").hidden=true;
-  S.tab==="tasks"?renderAllTasks():S.tab==="log"?renderLog():renderFeed();
- }}
+  setTabs([["tasks","งานทั้งหมด"],["log","Log การทำงาน"],["feed","แชทล่าสุด"]]);
+  S.tab==="tasks"?renderAllTasks():S.tab==="log"?renderLog():renderFeed()}}
 
 function renderChat(a){const h=S.chats[a.id],b=$("pbody");
  if(h===null||h===undefined){b.innerHTML='<p class="empty">กำลังโหลดประวัติแชท…</p>';return}
  let html='<div class="log">';
  if(!h.length)html+=`<div class="empty">${esc(a.name)} (${esc(a.role)}) พร้อมช่วยแล้ว ลองเริ่มจาก:<div class="chips">${a.ex.map(x=>`<button type="button" class="chip" data-ex="${esc(x)}">${esc(x)}</button>`).join("")}</div></div>`;
  html+=h.map(m=>`<div class="m ${m.role==="user"?"u":"a"}${m.err?" err":""}">${fmt(m.content)}${m.time?`<time>${esc(m.time)}</time>`:""}</div>`).join("");
- if(S.busy[a.id])html+='<div class="m a">กำลังคิด…</div>';
+ if(S.busy["chat:"+a.id])html+='<div class="m a">กำลังคิด…</div>';
  html+='</div>';if(h.length)html+='<p style="text-align:right;margin:10px 0 0"><button type="button" class="btn d" data-clear="1">ล้างแชทของคนนี้</button></p>';
- b.innerHTML=html;b.scrollTop=b.scrollHeight;$("csend").disabled=!!S.busy[a.id]}
+ b.innerHTML=html;b.scrollTop=b.scrollHeight;$("csend").disabled=!!S.busy["chat:"+a.id]}
 
 function taskCard(t,showAgent){const a=agent(t.agent),r=room(t.room),running=S.busy["task:"+t.id];
+ const others=AGENTS.filter(x=>x.id!==t.agent);
  return `<div class="card"><h4>${esc(t.title)}</h4><div class="meta"><span class="pill ${esc(t.status)}">${STATUS[t.status]||esc(t.status)}</span>
   ${showAgent&&a?`<span>${esc(a.name)} · ${esc(r?r.name:t.room)}</span>`:""}${t.due?`<span>กำหนด ${esc(t.due)}</span>`:""}<span>สร้าง ${esc(t.date)}</span></div>
-  ${t.detail?`<div style="font-size:13.5px;margin-top:4px;white-space:pre-wrap">${esc(t.detail)}</div>`:""}
+  ${t.detail?`<div style="font-size:13.5px;margin-top:4px;white-space:pre-wrap;max-height:9em;overflow:auto">${esc(t.detail)}</div>`:""}
   ${t.result?`<details${showAgent?"":" open"}><summary>ผลงานจาก agent</summary><div class="res">${fmt(t.result)}</div></details>`:""}
   <div class="acts"><select data-status="${esc(t.id)}" aria-label="สถานะ">${Object.entries(STATUS).map(([k,v])=>`<option value="${k}"${t.status===k?" selected":""}>${v}</option>`).join("")}</select>
   <button type="button" class="btn s" data-run="${esc(t.id)}"${running?" disabled":""}>${running?"กำลังทำ…":t.result?"▶ ให้ทำใหม่":"▶ ให้ agent ทำ"}</button>
   ${t.result?`<button type="button" class="btn s" data-copy="${esc(t.id)}">คัดลอกผลงาน</button>`:""}
-  <button type="button" class="btn d" data-deltask="${esc(t.id)}">ลบ</button></div></div>`}
+  <button type="button" class="btn d" data-deltask="${esc(t.id)}">ลบ</button></div>
+  ${t.result&&a?`<div class="acts ho"><span style="font-size:13px;color:var(--mute)">ส่งต่องานให้</span><select data-hoto="${esc(t.id)}" aria-label="ส่งต่อให้">${others.map(o=>`<option value="${o.id}">${esc(o.name)} · ${esc(o.role)}</option>`).join("")}</select>
+  <button type="button" class="btn s" data-handoff="${esc(t.id)}">ส่งต่อ →</button></div>`:""}</div>`}
 
 function renderAgentTasks(a,mine){
  $("pbody").innerHTML=`<form class="frm" id="tform"><label>งานที่จะมอบหมายให้ ${esc(a.name)}<input id="tt" required maxlength="300" placeholder="เช่น ร่าง status report สัปดาห์นี้"></label>
   <label>รายละเอียด / ข้อมูลประกอบ<textarea id="td" rows="3" placeholder="วางข้อมูลที่ agent ต้องใช้"></textarea></label>
   <div class="row"><label>กำหนดส่ง<input id="tdue" type="date"></label><label>&nbsp;<button class="btn" type="submit">+ มอบหมายงาน</button></label></div></form>
   ${mine.length?mine.slice().reverse().map(t=>taskCard(t,false)).join(""):'<p class="empty">ยังไม่มีงานที่มอบหมาย</p>'}`}
+
+function renderMeet(r,h){const busyRoom=S.busy["room:"+r.id],def=MEET_DEFAULT[r.id]||[];
+ $("pbody").innerHTML=`<form class="frm" id="mform"><label>หัวข้อ / วาระ / ข้อมูลประกอบ<textarea id="mt" rows="5" required placeholder="เช่น ทบทวนความพร้อม UAT รอบ 2 — วางโน้ตหรือรายละเอียดที่มีได้เลย"></textarea></label>
+  <div><div style="font-size:12.5px;font-weight:600;color:var(--mute);margin-bottom:4px">ผู้เข้าร่วม (${esc(h.name)} เป็นผู้ดำเนินการ)</div><div class="who">${
+  AGENTS.filter(a=>a.id!==h.id).map(a=>`<label><input type="checkbox" name="att" value="${a.id}"${def.includes(a.id)?" checked":""}${S.busy[a.id]?" disabled":""}>${esc(a.name)} <small style="color:var(--mute)">${esc(a.en)}</small></label>`).join("")}</div></div>
+  <button class="btn" type="submit"${busyRoom?" disabled":""}>${busyRoom?"กำลังประชุม…":"เริ่มประชุม"}</button>
+  <p class="empty" style="margin:0">ผู้เข้าร่วมจะเดินมาที่โต๊ะประชุม ${esc(h.name)} สรุปความเห็นของแต่ละบทบาท ข้อตัดสินใจ และ action items แล้วบันทึกเป็นงานของห้องนี้</p></form>`}
 
 function renderAllTasks(){
  let list=S.tasks.slice().reverse();
@@ -358,58 +412,103 @@ function renderFeed(){const f=S.feed.slice().reverse();
   <div style="font-size:14px;white-space:pre-wrap;max-height:4.8em;overflow:hidden">${esc(m.content)}</div>
   <div class="acts"><button type="button" class="btn s" data-goto="${esc(m.agent)}">เปิดแชท</button></div></div>`}).join(""):'<p class="empty">ยังไม่มีแชท หรือกำลังโหลด…</p>'}
 
-// ── Actions ──────────────────────────────────────────────────
-async function sendChat(text){const v=S.view;if(!v||v.type!=="agent")return;const a=agent(v.id);
- text=text.trim();if(!text||S.busy[a.id]||!Array.isArray(S.chats[a.id]))return;
+// ── Activities that make characters walk ─────────────────────
+async function sendChat(text){const v=S.view;if(!v||v.type!=="agent")return;const a=agent(v.id),key="chat:"+a.id;
+ text=text.trim();if(!text||S.busy[key]||!Array.isArray(S.chats[a.id]))return;
  const h=S.chats[a.id];const history=h.filter(m=>!m.err).slice(-16).map(m=>({role:m.role,content:m.content}));
- h.push({role:"user",content:text});$("ctext").value="";S.busy[a.id]=true;renderCounts();renderPanel();
+ h.push({role:"user",content:text,time:stamp()});$("ctext").value="";S.busy[key]=true;say(a.id,"กำลังคิด…",60000);renderPanel();
  const r=await gsPost("agentChat",{agent:a.id,room:a.room,system:a.sys+COMMON,history,text});
- S.busy[a.id]=false;
- if(r.ok&&r.reply)h.push({role:"assistant",content:r.reply});
+ S.busy[key]=false;say(a.id,r.ok&&r.reply?"ตอบแล้ว!":"อุ๊ย มีปัญหา",1500);
+ if(r.ok&&r.reply)h.push({role:"assistant",content:r.reply,time:stamp()});
  else h.push({role:"assistant",content:r.error||"ติดต่อ Apps Script ไม่ได้ — ตรวจว่า deploy เวอร์ชันใหม่แล้ว",err:true});
- renderCounts();if(S.view&&S.view.id===a.id)renderPanel()}
+ if(S.view&&S.view.id===a.id)renderPanel()}
 
+// 1) agent decides who to consult: reply may end with "ประสานงาน: id, id"
+const COLLAB_RE=/^[\s*_-]*ประสานงาน\s*[:：]\s*(.+)$/m;
+function parseCollab(text,self){const m=text.match(COLLAB_RE);if(!m)return{text,ids:[]};
+ const ids=[...new Set(m[1].split(/[,\s、/]+/).map(s=>s.trim().toLowerCase()).map(s=>AGENTS.find(a=>a.id===s||a.name===s)).filter(a=>a&&a.id!==self).map(a=>a.id))];
+ return{text:text.replace(COLLAB_RE,"").trim(),ids}}
 async function runTask(id){const t=S.tasks.find(x=>x.id===id);if(!t)return;const a=agent(t.agent);if(!a)return;
- const key="task:"+id;if(S.busy[key])return;S.busy[key]=true;S.busy[a.id]=true;
- await saveTask({...t,status:"inprog"});renderPanel();
- const text=`[งานที่ได้รับมอบหมาย]\nงาน: ${t.title}\n${t.detail?"รายละเอียด/ข้อมูลประกอบ:\n"+t.detail+"\n":""}${t.due?"กำหนดส่ง: "+t.due+"\n":""}\nทำงานนี้และส่งผลงานที่ใช้ได้จริง ถ้าข้อมูลไม่พอ ให้ระบุว่าต้องการข้อมูลอะไรเพิ่ม`;
+ const key="task:"+id;if(S.busy[key])return;if(S.busy[a.id]){toast(a.name+" ติดภารกิจอยู่ ลองใหม่อีกครั้ง");return}
+ S.busy[key]=true;setBusy(a.id,true);await saveTask({...t,status:"inprog"});renderPanel();
+ const team=AGENTS.filter(x=>x.id!==a.id).map(x=>`${x.id}=${x.role}`).join(", ");
+ const text=`[งานที่ได้รับมอบหมาย]\nงาน: ${t.title}\n${t.detail?"รายละเอียด/ข้อมูลประกอบ:\n"+t.detail+"\n":""}${t.due?"กำหนดส่ง: "+t.due+"\n":""}\nทำงานนี้และส่งผลงานที่ใช้ได้จริง ถ้าข้อมูลไม่พอ ให้ระบุว่าต้องการข้อมูลอะไรเพิ่ม\n\nถ้างานนี้ควรขอความเห็นหรือข้อมูลจากเพื่อนร่วมทีม ให้ใส่บรรทัดสุดท้ายรูปแบบ "ประสานงาน: <id>, <id>" โดยเลือกจาก: ${team} ถ้าไม่ต้องประสานงานไม่ต้องใส่บรรทัดนี้`;
  const r=await gsPost("agentChat",{agent:a.id,room:a.room,system:a.sys+COMMON,history:[],text,save:false});
- S.busy[key]=false;S.busy[a.id]=false;
  const cur=S.tasks.find(x=>x.id===id)||t;
- if(r.ok&&r.reply){await saveTask({...cur,status:"done",result:r.reply});toast(`${a.name} ส่งผลงานแล้ว`)}
+ if(r.ok&&r.reply){const {text:clean,ids}=parseCollab(r.reply,a.id);
+  const result=clean+(ids.length?`\n\n— ประสานงานกับ: ${ids.map(i=>agent(i).name).join(", ")}`:"");
+  await saveTask({...cur,status:"done",result});
+  if(ids.length)await visit(a.id,ids,"ขอความเห็นเรื่อง "+t.title,o=>"ได้เลย นี่ข้อมูลจากฝั่ง "+agent(o).en);
+  toast(`${a.name} ส่งผลงานแล้ว`+(ids.length?` (ประสานงานกับ ${ids.map(i=>agent(i).name).join(", ")})`:""));say(a.id,"เสร็จแล้ว!",1800)}
  else{await saveTask({...cur,status:"todo"});toast(r.error||"สั่งงานไม่สำเร็จ")}
- renderCounts();renderPanel()}
+ S.busy[key]=false;setBusy(a.id,false);renderPanel()}
 
+// 2) meeting: attendees walk to the table, host summarises
+async function startMeeting(rid,topic,ids){const r=room(rid),h=hostOf(rid),key="room:"+rid;if(S.busy[key])return;
+ const all=[h.id,...ids].filter(id=>!S.busy[id]);if(all.length<2){toast("ต้องมีผู้เข้าร่วมอย่างน้อย 1 คนที่ว่างอยู่");return}
+ S.busy[key]=true;all.forEach(id=>setBusy(id,true));renderPanel();
+ const tbl=FURN.find(f=>f.k==="table"&&f.room===rid),seats=[];
+ for(let y=tbl.y-1;y<=tbl.y+tbl.h;y++)for(let x=tbl.x-1;x<=tbl.x+tbl.w;x++){const adj=(x>=tbl.x&&x<tbl.x+tbl.w)||(y>=tbl.y&&y<tbl.y+tbl.h);if(adj&&walkable(x,y))seats.push([x,y])}
+ const occ=occupied(null);const free=seats.filter(s=>!occ.has(s.join(",")));
+ await Promise.all(all.map((id,i)=>sleep(i*250).then(()=>walkTo(id,free[i]||freeNear(S.pos[h.id],id,rid)))));
+ say(h.id,"เริ่มประชุมกันเลย",2500);
+ const task=await saveTask({room:rid,agent:h.id,title:("ประชุม: "+topic.split("\n")[0]).slice(0,120),detail:topic.slice(0,15000)+"\n\nผู้เข้าร่วม: "+all.map(i=>agent(i).name).join(", "),status:"inprog",date:stamp()});
+ const people=all.filter(i=>i!==h.id).map(i=>{const p=agent(i);return `- ${p.name} (${p.role}): ${p.sys.replace(/^คุณคือ\s*/,"").slice(0,160)}`}).join("\n");
+ const text=`[การประชุมที่ ${r.name}]\nหัวข้อ/วาระ/ข้อมูลประกอบ:\n${topic}\n\nผู้เข้าร่วม:\n${people}\n\nคุณเป็นผู้ดำเนินการประชุม: ให้ความเห็นของผู้เข้าร่วมแต่ละคนตามบทบาท (ระบุชื่อ อิงข้อมูลที่ให้มาเท่านั้น) แล้วสรุป ข้อตัดสินใจ / action items (ผู้รับผิดชอบ + กำหนดส่งถ้ามีข้อมูล) / ประเด็นค้างที่ต้องหาข้อมูลเพิ่ม`;
+ const chatter=setInterval(()=>{const id=all[Math.floor(Math.random()*all.length)];say(id,["เห็นด้วยครับ","ขอเสริมนิดนึง","ฝั่งผมมีข้อกังวล","จดไว้แล้ว","โอเค ตามนั้น"][Math.floor(Math.random()*5)],1400)},1800);
+ const res=await gsPost("agentChat",{agent:h.id,room:rid,system:h.sys+COMMON,history:[],text,save:false});
+ clearInterval(chatter);
+ if(task){const cur=S.tasks.find(x=>x.id===task.id)||task;
+  if(res.ok&&res.reply){await saveTask({...cur,status:"done",result:res.reply});toast("ประชุมเสร็จ — สรุปอยู่ในงานของ "+r.name)}
+  else{await saveTask({...cur,status:"todo",result:""});toast(res.error||"ประชุมไม่สำเร็จ")}}
+ say(h.id,"ปิดประชุม ขอบคุณครับ",1800);await sleep(900);
+ await Promise.all(all.map((id,i)=>sleep(i*200).then(()=>goHome(id))));
+ all.forEach(id=>setBusy(id,false));S.busy[key]=false;
+ if(S.view&&S.view.type==="room"&&S.view.id===rid)S.tab="hist";renderPanel()}
+
+// 3) handoff: owner walks the result over to the next agent, who gets a new task
+async function handoff(tid,toId){const t=S.tasks.find(x=>x.id===tid),a=t&&agent(t.agent),b=agent(toId);if(!t||!a||!b)return;
+ if(S.busy[a.id]||S.busy[b.id]){toast("มีคนติดภารกิจอยู่ ลองใหม่อีกครั้ง");return}
+ setBusy(a.id,true);
+ const nt=await saveTask({room:b.room,agent:b.id,title:(`ต่อจาก ${a.name}: ${t.title}`).slice(0,200),
+  detail:(`งานต่อเนื่องจาก ${a.name} (${a.role})\nงานเดิม: ${t.title}\n\nผลงานที่ส่งมา:\n${t.result}`).slice(0,18000),status:"todo",due:t.due||"",date:stamp()});
+ if(nt){renderPanel();await visit(a.id,b.id,"ส่งต่องานนี้นะ","รับทราบ เดี๋ยวจัดการต่อ");toast(`ส่งต่อให้ ${b.name} แล้ว — กด "ให้ agent ทำ" ได้ที่งานของ ${b.name}`)}
+ setBusy(a.id,false);renderPanel()}
+
+// ── Events ───────────────────────────────────────────────────
 document.addEventListener("click",async e=>{const el=e.target;
- const st=el.closest(".st");if(st){openAgent(st.dataset.agent);return}
+ const ag=el.closest(".ag");if(ag){openAgent(ag.dataset.agent);return}
  if(el.closest("[data-act]")){openAct();return}
- const tab=el.closest("[data-tab]");if(tab){S.tab=tab.dataset.tab;renderPanel();if(S.tab==="feed")gsGet("officechat").then(r=>{if(r.ok){S.feed=r.data||[];if(S.tab==="feed")renderPanel()}});return}
+ const mr=el.closest("[data-meetroom],.rs.click");if(mr){openRoom(mr.dataset.meetroom||mr.dataset.sign);return}
+ const tab=el.closest("[data-tab]");if(tab){S.tab=tab.dataset.tab;renderPanel();if(S.tab==="feed")refreshFeed();return}
  const ex=el.closest("[data-ex]");if(ex){$("ctext").value=ex.dataset.ex;$("ctext").focus();return}
  const run=el.closest("[data-run]");if(run){runTask(run.dataset.run);return}
+ const ho=el.closest("[data-handoff]");if(ho){const sel=document.querySelector(`[data-hoto="${CSS.escape(ho.dataset.handoff)}"]`);handoff(ho.dataset.handoff,sel.value);return}
  const go=el.closest("[data-goto]");if(go&&agent(go.dataset.goto)){openAgent(go.dataset.goto);return}
  const cp=el.closest("[data-copy]");if(cp){const t=S.tasks.find(x=>x.id===cp.dataset.copy);try{await navigator.clipboard.writeText(t.result);toast("คัดลอกแล้ว")}catch(err){toast("คัดลอกไม่ได้")}return}
  const dt=el.closest("[data-deltask]");if(dt){if(!confirmTwice(dt,"ยืนยันลบ?"))return;const id=dt.dataset.deltask;const r=await gsPost("deleteOfficeTask",{id});
   if(r.ok){S.tasks=S.tasks.filter(t=>t.id!==id);renderCounts();renderPanel()}else toast("ลบไม่สำเร็จ");return}
  const dl=el.closest("[data-dellog]");if(dl){if(!confirmTwice(dl,"ยืนยันลบ?"))return;const id=dl.dataset.dellog;const r=await gsPost("deleteOfficeLog",{id});
   if(r.ok){S.logs=S.logs.filter(l=>l.id!==id);renderCounts();renderPanel()}else toast("ลบไม่สำเร็จ");return}
- if(el.closest("[data-clear]")){const b=el.closest("[data-clear]");if(!confirmTwice(b,"ยืนยันล้างแชท?"))return;const id=S.view.id;const r=await gsPost("clearOfficeChat",{agent:id});
+ const cl=el.closest("[data-clear]");if(cl){if(!confirmTwice(cl,"ยืนยันล้างแชท?"))return;const id=S.view.id;const r=await gsPost("clearOfficeChat",{agent:id});
   if(r.ok){S.chats[id]=[];renderPanel()}else toast("ล้างแชทไม่สำเร็จ");return}
 });
 // ปุ่มลบ: กดครั้งแรกเปลี่ยนข้อความเป็น "ยืนยัน" กดซ้ำภายใน 3 วิ จึงลบจริง
-function confirmTwice(btn,label){if(btn.dataset.armed){return true}btn.dataset.armed="1";const old=btn.textContent;btn.textContent=label;
+function confirmTwice(btn,label){if(btn.dataset.armed)return true;btn.dataset.armed="1";const old=btn.textContent;btn.textContent=label;
  setTimeout(()=>{if(btn.isConnected){delete btn.dataset.armed;btn.textContent=old}},3000);return false}
-
 document.addEventListener("change",async e=>{const el=e.target;
  if(el.id==="froom"){S.fRoom=el.value;renderPanel();return}
  if(el.id==="fstat"){S.fStatus=el.value;renderPanel();return}
  if(el.dataset.status){const t=S.tasks.find(x=>x.id===el.dataset.status);if(t){await saveTask({...t,status:el.value});renderPanel()}}
 });
-document.addEventListener("submit",async e=>{const f=e.target;
- if(f.id==="compose"){e.preventDefault();sendChat($("ctext").value);return}
- if(f.id==="tform"){e.preventDefault();const a=agent(S.view.id),btn=f.querySelector("button");btn.disabled=true;
-  const t=await saveTask({title:$("tt").value.trim(),detail:$("td").value.trim(),due:$("tdue").value,agent:a.id,room:a.room,status:"todo",date:today()+" "+new Date().toLocaleTimeString("en-GB",{timeZone:"Asia/Bangkok",hour:"2-digit",minute:"2-digit"})});
+document.addEventListener("submit",async e=>{const f=e.target;e.preventDefault();
+ if(f.id==="compose"){sendChat($("ctext").value);return}
+ if(f.id==="tform"){const a=agent(S.view.id),btn=f.querySelector("button");btn.disabled=true;
+  const t=await saveTask({title:$("tt").value.trim(),detail:$("td").value.trim(),due:$("tdue").value,agent:a.id,room:a.room,status:"todo",date:stamp()});
   btn.disabled=false;if(t){toast("มอบหมายงานให้ "+a.name+" แล้ว");renderPanel()}return}
- if(f.id==="lform"){e.preventDefault();const btn=f.querySelector("button");btn.disabled=true;
+ if(f.id==="mform"){const ids=[...f.querySelectorAll('input[name=att]:checked')].map(i=>i.value),topic=$("mt").value.trim();
+  if(!ids.length){toast("เลือกผู้เข้าร่วมอย่างน้อย 1 คน");return}startMeeting(S.view.id,topic,ids);return}
+ if(f.id==="lform"){const btn=f.querySelector("button");btn.disabled=true;
   const rec={date:$("ld").value,hours:$("lh").value,project:$("lp").value.trim(),room:$("lr").value,detail:$("ldt").value.trim()};
   const r=await gsPost("saveOfficeLog",rec);btn.disabled=false;
   if(r.ok&&r.id){rec.id=r.id;S.logs.push(rec);renderCounts();renderPanel();toast("บันทึก Log แล้ว")}else toast("บันทึก Log ไม่สำเร็จ");return}
@@ -418,7 +517,9 @@ $("ctext").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.is
 $("pclose").addEventListener("click",closePanel);
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&S.view)closePanel()});
 
-renderBuilding();renderCounts();loadAll();
+buildMap();layout();renderCounts();loadAll();
+const ro=new ResizeObserver(()=>layout());ro.observe(document.querySelector(".mapwrap"));
+DARK.addEventListener&&DARK.addEventListener("change",draw);
 }
 </script>
 </body>
