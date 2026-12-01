@@ -148,6 +148,7 @@
     <symbol id="i-spark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M18 6l-2.5 2.5M8.5 15.5 6 18"/></symbol>
     <symbol id="i-help" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01"/></symbol>
     <symbol id="i-user" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+    <symbol id="i-office" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="1"/><path d="M9 7h1M14 7h1M9 11h1M14 11h1M9 15h1M14 15h1M10 21v-3h4v3"/></symbol>
     <symbol id="i-more" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></symbol>
   </defs>
 </svg>
@@ -169,6 +170,7 @@
     <a class="tab"        data-src="notes.html"        href="#"><svg><use href="#i-note"/></svg>Notes</a>
     <a class="tab"        data-src="investment.html"   href="#"><svg><use href="#i-chart"/></svg>Investment</a>
     <a class="tab"        data-src="smart-import.html" href="#"><svg><use href="#i-spark"/></svg>Smart Import</a>
+    <a class="tab"        data-src="office.html"       href="#"><svg><use href="#i-office"/></svg>Office</a>
     <a class="tab"        data-src="help.html"         href="#"><svg><use href="#i-help"/></svg>Help</a>
     <a class="tab"        data-src="profile.html"      href="#"><svg><use href="#i-user"/></svg>Profile</a>
   </nav>
@@ -194,6 +196,7 @@
   <div class="sheet-title">เมนูเพิ่มเติม</div>
   <button class="sheet-item" data-src="notes.html"><span class="sheet-icon"><svg><use href="#i-note"/></svg></span><span>โน้ต<span class="sheet-desc">บันทึกและไอเดีย</span></span></button>
   <button class="sheet-item" data-src="smart-import.html"><span class="sheet-icon"><svg><use href="#i-spark"/></svg></span><span>Smart Import<span class="sheet-desc">วางข้อความให้ AI แยกเป็นงาน/รายจ่าย/โน้ต</span></span></button>
+  <button class="sheet-item" data-src="office.html"><span class="sheet-icon"><svg><use href="#i-office"/></svg></span><span>Consultant Office<span class="sheet-desc">ทีม agent AI · งาน · Log การทำงาน</span></span></button>
   <button class="sheet-item" data-src="help.html"><span class="sheet-icon"><svg><use href="#i-help"/></svg></span><span>วิธีใช้<span class="sheet-desc">คำสั่ง LINE และการตั้งค่า</span></span></button>
   <button class="sheet-item" data-src="profile.html"><span class="sheet-icon"><svg><use href="#i-user"/></svg></span><span>โปรไฟล์<span class="sheet-desc">Rukphong Pullaoy</span></span></button>
 </div>
@@ -203,9 +206,9 @@
   const TITLES = {
     'dashboard.html': 'Dashboard', 'expense.html': 'รายจ่าย', 'tasks.html': 'งาน',
     'notes.html': 'โน้ต', 'investment.html': 'การลงทุน', 'smart-import.html': 'Smart Import',
-    'help.html': 'วิธีใช้', 'profile.html': 'โปรไฟล์',
+    'help.html': 'วิธีใช้', 'profile.html': 'โปรไฟล์', 'office.html': 'Consultant Office',
   };
-  const MORE = ['notes.html', 'smart-import.html', 'help.html', 'profile.html'];
+  const MORE = ['notes.html', 'smart-import.html', 'office.html', 'help.html', 'profile.html'];
 
   function closeSheet() { document.body.classList.remove('sheet-open'); }
 
