@@ -125,6 +125,7 @@ function doGet(e) {
       case 'officechat':  data = getOfficeChat(e.parameter.agent || '');  break;
       case 'officetasks': data = getOfficeRows('office_task');            break;
       case 'officelogs':  data = getOfficeRows('office_log');             break;
+      case 'officelayout': data = getOfficeLayout();                      break;
       default: return jsonResp({ ok: true, message: 'Rukphong Dashboard API v1 🚀' });
     }
     return jsonResp({ ok: true, data });
@@ -187,6 +188,7 @@ function doPost(e) {
       case 'deleteOfficeTask': deleteById('office_task', record.id); result = {ok:true}; break;
       case 'saveOfficeLog':    result = saveOfficeRow('office_log', record);         break;
       case 'deleteOfficeLog':  deleteById('office_log', record.id);  result = {ok:true}; break;
+      case 'saveOfficeLayout': result = saveOfficeLayout(record.layout);        break;
     }
     return jsonResp(result);
 
@@ -859,6 +861,25 @@ function clearOfficeChat(agent) {
   for (let i = data.length - 1; i >= 1; i--) {
     if (String(data[i][2]) === agent) sh.deleteRow(i + 1);
   }
+  return { ok: true };
+}
+
+// layout ของ office (ห้อง, เฟอร์นิเจอร์, สี, ที่นั่ง agent) เก็บเป็น JSON ใน Script Properties
+function getOfficeLayout() {
+  const raw = P.getProperty('OFFICE_LAYOUT');
+  if (!raw) return null;
+  try { return JSON.parse(raw); } catch (e) { return null; }
+}
+
+function saveOfficeLayout(layout) {
+  if (layout === null || layout === undefined || layout === '') {
+    P.deleteProperty('OFFICE_LAYOUT');
+    return { ok: true, reset: true };
+  }
+  const json = typeof layout === 'string' ? layout : JSON.stringify(layout);
+  try { JSON.parse(json); } catch (e) { return { ok: false, error: 'layout ไม่ใช่ JSON' }; }
+  if (json.length > 8500) return { ok: false, error: 'layout ใหญ่เกินไป' };
+  P.setProperty('OFFICE_LAYOUT', json);
   return { ok: true };
 }
 

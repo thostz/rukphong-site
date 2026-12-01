@@ -60,9 +60,26 @@ button{font:inherit;color:inherit}
 .st:focus-visible,.prop:focus-visible{outline:4px dashed var(--acc);outline-offset:4px}
 .rug{position:absolute;left:8px;right:8px;bottom:0;height:52px;background:#0002}
 .st.on .rug{background:color-mix(in srgb,var(--acc) 55%,transparent)}
-.spr{position:absolute;left:50%;bottom:56px;width:66px;height:88px;transform:translateX(-50%);animation:bob 1.6s steps(2) infinite}
-.spr svg{width:100%;height:100%;display:block}
-@keyframes bob{50%{transform:translateX(-50%) translateY(-3px)}}
+.spr{position:absolute;left:50%;bottom:56px;width:66px;height:88px;margin-left:-33px}
+.wk{position:absolute;inset:0;transition:transform 1.4s steps(7)}
+.fl{position:absolute;inset:0}.fl.flip{transform:scaleX(-1)}
+.bob{position:absolute;inset:0;animation:bob 1.6s steps(2) infinite}
+.bob svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.bob .fb{opacity:0}
+@keyframes bob{50%{transform:translateY(-3px)}}
+/* states (idea from Pixel Agents): idle wander · typing · done · waiting · error */
+.st.walking .bob{animation-duration:.28s}
+.st.busy .bob{animation:none}
+.st.busy .fa{animation:fa .32s steps(1) infinite}.st.busy .fb{animation:fb .32s steps(1) infinite}
+@keyframes fa{50%{opacity:0}}@keyframes fb{50%{opacity:1}}
+.st.done .bob{animation:jump .42s steps(3) 4}
+@keyframes jump{50%{transform:translateY(-16px)}}
+.st.err .spr{animation:shake .1s steps(2) 8}
+@keyframes shake{50%{transform:translateX(4px)}}
+.exc{position:absolute;left:50%;top:-22px;margin-left:-9px;width:18px;height:20px;display:none;background:#ffd23f;border:3px solid var(--line);
+ font:700 12px/14px Silkscreen,monospace;color:#2a2233;text-align:center;animation:exc 1s steps(2) infinite}
+.st.wait:not(.busy) .exc{display:block}
+@keyframes exc{50%{transform:translateY(-4px)}}
 .desk{position:absolute;left:10px;right:10px;bottom:14px;height:56px;background:#8a5a3b;border:4px solid var(--line);box-shadow:inset 0 9px 0 #a8714a}
 .mon{position:absolute;left:28px;bottom:60px;width:40px;height:26px;background:var(--line);z-index:2}
 .mon::after{content:"";position:absolute;inset:3px;background:var(--acc);opacity:.85}
@@ -74,7 +91,7 @@ button{font:inherit;color:inherit}
 .badge{position:absolute;right:14px;top:4px;z-index:4;background:var(--hot);color:#fff;border:3px solid var(--line);font:700 11px Silkscreen,monospace;padding:0 5px;display:none}
 .badge.show{display:block}
 .bub{position:absolute;left:50%;top:0;transform:translateX(-20%);background:var(--panel);border:3px solid var(--line);padding:2px 7px;font-size:12px;white-space:nowrap;z-index:5;opacity:0;transition:opacity .2s}
-.st:hover .bub,.st.on .bub,.st.busy .bub{opacity:1}
+.st:hover .bub,.st.on .bub,.st.busy .bub,.st.talk .bub{opacity:1}
 
 /* props (decor + lobby board) */
 .prop{position:relative;width:120px;height:150px;flex:none;background:none;border:0;padding:0}
@@ -97,6 +114,17 @@ button{font:inherit;color:inherit}
 .rack{bottom:0;width:48px;height:120px;background:#3a3a46;border:4px solid var(--line);box-shadow:inset 0 0 0 4px #2a2a33}
 .rack::before{content:"";position:absolute;left:8px;right:8px;top:10px;height:4px;background:#3c6;box-shadow:0 14px 0 #3c6,0 28px 0 #fc3,0 42px 0 #3c6,0 56px 0 #3c6,0 70px 0 #fc3}
 .gantt{bottom:34px;width:112px;height:76px;background:#fff;border:5px solid var(--line)}
+.prop.sm{width:56px}
+.shelf{bottom:0;width:70px;height:120px;background:#7a4e2f;border:4px solid var(--line);box-shadow:inset 0 -36px 0 #6a4227,inset 0 -40px 0 var(--line),inset 0 -76px 0 #6a4227,inset 0 -80px 0 var(--line)}
+.shelf::before{content:"";position:absolute;left:6px;bottom:44px;width:50px;height:28px;background:linear-gradient(90deg,#d4553b 0 10px,#2f6fd0 10px 20px,#e0a43a 20px 30px,#2e9a57 30px 40px,#7a4ea0 40px)}
+.cooler{bottom:0;width:36px;height:96px;background:#e8eef2;border:4px solid var(--line)}
+.cooler::before{content:"";position:absolute;left:3px;right:3px;top:-30px;height:30px;background:#8fd3f4;border:4px solid var(--line);border-bottom:0}
+.printer{bottom:0;width:84px;height:56px;background:#d7d7de;border:4px solid var(--line);box-shadow:inset 0 14px 0 #b9b9c4}
+.printer::before{content:"";position:absolute;left:14px;top:-18px;width:48px;height:18px;background:#fff;border:3px solid var(--line);border-bottom:0}
+.coffee{bottom:0;width:52px;height:70px;background:#3a3a46;border:4px solid var(--line);box-shadow:inset 0 22px 0 #d4553b}
+.coffee::before{content:"";position:absolute;left:14px;bottom:6px;width:16px;height:14px;background:#fff;border:3px solid var(--line)}
+.lamp{bottom:0;width:10px;height:100px;background:var(--line)}
+.lamp::before{content:"";position:absolute;left:-18px;top:-6px;width:42px;height:24px;background:#ffd23f;border:4px solid var(--line);animation:blink 3s steps(2) infinite}
 .gantt::before{content:"";position:absolute;left:8px;top:8px;width:40px;height:8px;background:var(--acc);box-shadow:20px 14px 0 var(--warn),46px 28px 0 var(--hot),30px 42px 0 var(--ok)}
 
 /* ── side panel ── */
@@ -148,10 +176,26 @@ details{margin-top:6px}summary{cursor:pointer;font-size:13px;color:var(--acc);fo
 .filters select{width:auto}
 .sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:10px}
 .sum div{border:3px solid var(--line);padding:4px 8px;background:var(--bg)}.sum b{display:block;font:700 18px Silkscreen,monospace}.sum span{font-size:12px;color:var(--mute)}
+.tools{display:flex;gap:6px;flex-wrap:wrap}
+.tb{min-height:40px;border:3px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;padding:0 10px;font:600 13px 'Noto Sans Thai',sans-serif;box-shadow:3px 3px 0 var(--shadow)}
+.tb[aria-pressed=true]{background:var(--acc);color:#fff}
+.tb.pri{background:var(--hot);color:#fff}
+.tb:focus-visible{outline:3px dashed var(--hot);outline-offset:2px}
+body.editing .room{outline:4px dashed var(--warn);outline-offset:3px;cursor:pointer}
+body.editing .st,body.editing .prop.board{cursor:pointer}
+.redit{display:none;margin-left:6px;border:2px solid var(--line);background:#fff;color:#2a2233;font:600 12px 'Noto Sans Thai',sans-serif;padding:1px 8px;cursor:pointer;min-height:28px}
+body.editing .redit{display:inline-block}
+.sw{display:flex;flex-wrap:wrap;gap:6px}
+.sw button{width:34px;height:34px;border:3px solid var(--line);cursor:pointer;padding:0}
+.sw button[aria-pressed=true]{outline:3px solid var(--hot);outline-offset:2px}
+.it{display:flex;align-items:center;gap:6px;border:2px solid var(--line);background:var(--panel);padding:4px 6px;margin-bottom:6px;font-size:14px}
+.it span{flex:1}.it select{width:auto;font-size:13px;padding:3px 4px;border-width:2px}
+.it button{min-width:34px;min-height:32px;border:2px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.it button:disabled{opacity:.35;cursor:default}
 .toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--line);color:#fff;padding:8px 14px;border:3px solid var(--hot);z-index:50;font-size:14px;display:none;max-width:92vw}
 .toast.show{display:block}
 @media(max-width:600px){.win{display:none}.stats{margin-left:0}.st{width:128px}.rooms{grid-template-columns:minmax(0,1fr)}.frm .row{grid-template-columns:minmax(0,1fr)}}
-@media(prefers-reduced-motion:reduce){.spr,.st.busy .mon::after,.alarm{animation:none}}
+@media(prefers-reduced-motion:reduce){.bob,.st.busy .fa,.st.busy .fb,.st.busy .mon::after,.alarm,.exc,.st.err .spr,.lamp::before{animation:none!important}.wk{transition:none}}
 </style>
 </head>
 <body>
@@ -161,6 +205,13 @@ details{margin-top:6px}summary{cursor:pointer;font-size:13px;color:var(--acc);fo
       <div class="win" aria-hidden="true"></div>
       <div class="sign"><h1>CONSULTANT OFFICE</h1><p>ทีมที่ปรึกษา AI · คลิกตัวละครเพื่อคุย/สั่งงาน · บอร์ดที่ Lobby = Activities</p></div>
       <div class="stats" id="stats"></div>
+      <div class="tools" id="tools">
+        <button class="tb" id="sndbtn" type="button" aria-pressed="false">เสียง: ปิด</button>
+        <button class="tb" id="editbtn" type="button" aria-pressed="false">แก้ layout</button>
+        <button class="tb pri" id="lsave" type="button" hidden>บันทึก layout</button>
+        <button class="tb" id="lcancel" type="button" hidden>ยกเลิก</button>
+        <button class="tb" id="lreset" type="button" hidden>คืนค่าเริ่มต้น</button>
+      </div>
     </header>
     <div class="building" id="building"></div>
   </main>
@@ -183,7 +234,7 @@ const CAP={0:"............",1:"..KKKKKKKK..",2:".KKKKKKKKKK."};
 const GLASS={4:"..SGGSSGGS.."};
 const pal=(H,S,T,K,P)=>({H,S,T,K,P,E:"#1a1a1a",M:"#b8505a",B:"#1a1a1a",G:"#1a1a1a"});
 
-const ROOMS=[
+const DEFAULT_ROOMS=[
  {id:"lobby",floor:1,name:"LOBBY",sub:"ต้อนรับ · Activities",rw:"#9fd6cf",f1:"#d8cdb8",f2:"#c9bda6",wide:true,props:["plant","board","sofa"]},
  {id:"pmo",floor:2,name:"PMO",sub:"บริหารโครงการ",rw:"#f4c27a",f1:"#c99a62",f2:"#b98a55",props:["gantt"]},
  {id:"func",floor:2,name:"FUNCTIONAL",sub:"ERP / WMS",rw:"#9ed39a",f1:"#bfa27c",f2:"#ae916c",props:["plant"]},
@@ -193,6 +244,7 @@ const ROOMS=[
  {id:"work",floor:3,name:"WORKSHOP",sub:"Requirement · Fit-gap",rw:"#f5b38a",f1:"#c4ab88",f2:"#b39a78",props:["wb"]},
  {id:"war",floor:3,name:"WAR ROOM",sub:"Go-live · Hypercare",rw:"#f08a7e",f1:"#6e6a78",f2:"#615d6b",props:["alarm","screen"]}];
 const FLOORS={1:"ชั้น 1 · ส่วนกลาง",2:"ชั้น 2 · แผนก",3:"ชั้น 3 · ห้องตามประเภทงาน"};
+let ROOMS=DEFAULT_ROOMS.map(r=>({...r}));
 
 const AGENTS=[
  {id:"recept",room:"lobby",name:"คุณมิว",en:"RECEPTION",role:"ผู้ช่วยต้อนรับ",say:"ให้ช่วยหาใครคะ?",c:pal("#6b3a2a","#f3cfae","#1f8a8a","#fff","#2f4b5c"),hair:LONG,
@@ -225,9 +277,10 @@ const AGENTS=[
 const COMMON="\n\nกติกา: ตอบเป็นภาษาไทยเว้นแต่ผู้ใช้เขียนภาษาอังกฤษ ตอบตรงประเด็น กระชับ ใช้ข้อย่อยเมื่อช่วยให้อ่านง่าย (ไม่ใช้ตาราง markdown) ถ้าคำถามไม่ชัดให้ถามกลับก่อน ห้ามเดา ห้ามแต่งตัวเลขหรือข้อเท็จจริงของลูกค้าเอง";
 const STATUS={todo:"ค้าง",inprog:"กำลังทำ",done:"เสร็จ"};
 
-const sprite=a=>{const rows=BODY.slice();for(const m of [a.hair,a.cap&&CAP,a.glass&&GLASS])if(m)for(const k in m)rows[k]=m[k];
+const TYPING={9:"STTTTKKTTTTS",10:".TTTTKKTTTT.",11:"..TTTTTTTT.."};// arms up = typing frame
+const sprite=(a,frame,cls)=>{const rows=BODY.slice();for(const m of [a.hair,a.cap&&CAP,a.glass&&GLASS,frame==="b"&&TYPING])if(m)for(const k in m)rows[k]=m[k];
  let r="";rows.forEach((row,y)=>[...row].forEach((ch,x)=>{if(ch!==".")r+=`<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="${a.c[ch]||"#000"}"/>`}));
- return `<svg viewBox="0 0 12 16" shape-rendering="crispEdges" aria-hidden="true">${r}</svg>`};
+ return `<svg${cls?` class="${cls}"`:""} viewBox="0 0 12 16" shape-rendering="crispEdges" aria-hidden="true">${r}</svg>`};
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmt=s=>esc(s).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").replace(/^#{1,4}\s*/gm,"");
 const $=id=>document.getElementById(id);
@@ -240,27 +293,55 @@ function toast(t){const el=$("toast");el.textContent=t;el.classList.add("show");
 const S={tasks:[],logs:[],chats:{},feed:[],busy:{},view:null,tab:"chat",fRoom:"",fStatus:"open"};
 
 // ── Building render ──────────────────────────────────────────
-const PROP={plant:'<span class="pl plant"></span>',sofa:'<span class="pl sofa"></span>',table:'<span class="pl table"></span>',wb:'<span class="pl wb"></span>',
- screen:'<span class="pl screen"></span>',alarm:'<span class="pl alarm"></span>',proj:'<span class="pl proj"></span>',rack:'<span class="pl rack"></span>',gantt:'<span class="pl gantt"></span>'};
+// furniture catalogue: id → [ชื่อ, small?]
+const FURN={plant:["ต้นไม้"],sofa:["โซฟา"],table:["โต๊ะประชุม"],wb:["ไวท์บอร์ด"],screen:["จอมอนิเตอร์"],alarm:["ไฟเตือน",1],proj:["จอโปรเจกเตอร์"],
+ rack:["ตู้เซิร์ฟเวอร์"],gantt:["บอร์ด Gantt"],shelf:["ชั้นหนังสือ"],cooler:["ตู้น้ำ",1],printer:["เครื่องพิมพ์"],coffee:["เครื่องชงกาแฟ",1],lamp:["โคมไฟ",1]};
+const WALLS=["#9fd6cf","#f4c27a","#9ed39a","#a9b7e8","#e7b0d0","#f2e08a","#f5b38a","#f08a7e","#d9d4ea","#b5e3f2"];
+const FLOORPAIRS=[["#c99a62","#b98a55"],["#bfa27c","#ae916c"],["#8d8f9c","#7e808d"],["#d8cdb8","#c9bda6"],["#9c7a5a","#8c6c4e"],["#c4ab88","#b39a78"],["#6e6a78","#615d6b"],["#a9c4a0","#98b38f"],["#c7b3cf","#b6a2be"],["#e0c9a6","#d1ba97"]];
 function station(a){return `<button class="st" type="button" data-agent="${a.id}" aria-label="คุยกับ ${a.name} ${a.role}">
- <span class="rug"></span><span class="bub">${a.say}</span><span class="badge" data-badge="${a.id}"></span><span class="spr">${sprite(a)}</span>
+ <span class="rug"></span><span class="bub" data-bub="${a.id}">${a.say}</span><span class="badge" data-badge="${a.id}"></span>
+ <span class="spr"><span class="wk"><span class="fl"><span class="bob">${sprite(a,"a","fa")}${sprite(a,"b","fb")}</span></span></span><span class="exc">!</span></span>
  <span class="mon"></span><span class="mug"></span><span class="desk"></span><span class="tag"><b>${a.en}</b>${a.name}</span></button>`}
 function propHtml(p){
  if(p==="board")return `<button class="prop board" type="button" data-act="1" aria-label="เปิดบอร์ด Activities"><span class="pl cork">
   <i style="left:8px;top:8px;background:#fff6a8"></i><i style="left:42px;top:12px;background:#a8e6ff"></i><i style="left:78px;top:6px;background:#ffc2d1"></i>
   <i style="left:20px;top:44px;background:#c8f5c0"></i><i style="left:62px;top:46px;background:#fff6a8"></i></span><span class="pl ptxt">ACTIVITIES</span></button>`;
- const parts=p==="alarm"?PROP.alarm:PROP[p];return `<span class="prop" aria-hidden="true">${parts}</span>`}
+ if(!FURN[p])return "";return `<span class="prop${FURN[p][1]?" sm":""}" aria-hidden="true"><span class="pl ${p}"></span></span>`}
+// ── Layout (rooms, furniture, colours, seats) ───────────────
+// L.rooms[i].items = ordered tokens "agent:<id>" | "prop:<furniture>" | "board"
+const HEX=/^#[0-9a-f]{6}$/i,HOME=Object.fromEntries(AGENTS.map(a=>[a.id,a.room]));// original seats, for reset
+function defaultLayout(){return{v:1,rooms:DEFAULT_ROOMS.map(r=>{const props=r.props.filter(p=>p!=="alarm"&&p!=="board");
+ const items=[...(r.props.includes("alarm")?["prop:alarm"]:[]),...props.slice(0,1).map(p=>"prop:"+p),...AGENTS.filter(a=>HOME[a.id]===r.id).map(a=>"agent:"+a.id),
+  ...(r.props.includes("board")?["board"]:[]),...props.slice(1).map(p=>"prop:"+p)];
+ return{id:r.id,floor:r.floor,name:r.name,sub:r.sub,rw:r.rw,f1:r.f1,f2:r.f2,wide:!!r.wide,items}})}}
+function cleanLayout(x){// trust nothing from storage: unknown ids/colours dropped, every agent and the board placed exactly once
+ const d=defaultLayout();if(!x||!Array.isArray(x.rooms))return d;
+ const seen=new Set(),rooms=[];
+ for(const def of d.rooms){const r=x.rooms.find(q=>q&&q.id===def.id)||def;
+  const items=(Array.isArray(r.items)?r.items:[]).filter(t=>{if(typeof t!=="string"||seen.has(t)&&!t.startsWith("prop:"))return false;
+   const ok=t==="board"||(t.startsWith("agent:")&&agent(t.slice(6)))||(t.startsWith("prop:")&&FURN[t.slice(5)]);if(ok)seen.add(t);return ok}).slice(0,14);
+  rooms.push({id:def.id,floor:[1,2,3].includes(+r.floor)?+r.floor:def.floor,name:String(r.name||def.name).slice(0,30),sub:String(r.sub==null?def.sub:r.sub).slice(0,40),
+   rw:HEX.test(r.rw)?r.rw:def.rw,f1:HEX.test(r.f1)?r.f1:def.f1,f2:HEX.test(r.f2)?r.f2:def.f2,wide:!!r.wide,items,_o:x.rooms.indexOf(r)})}
+ rooms.sort((a,b)=>(a._o<0?99:a._o)-(b._o<0?99:b._o));rooms.forEach(r=>delete r._o);
+ for(const a of AGENTS)if(!seen.has("agent:"+a.id))(rooms.find(r=>r.id===HOME[a.id])||rooms[0]).items.push("agent:"+a.id);
+ if(!seen.has("board"))rooms.find(r=>r.id==="lobby").items.push("board");
+ return{v:1,rooms}}
+let L=defaultLayout(),SAVED=JSON.stringify(L);
+function applyLayout(next){L=cleanLayout(next);ROOMS=L.rooms;
+ for(const a of AGENTS){const r=ROOMS.find(q=>q.items.includes("agent:"+a.id));a.room=r?r.id:a.room}
+ renderBuilding();renderCounts()}
 function renderBuilding(){
- $("building").innerHTML=[1,2,3].map(f=>`<section class="floor"><h2 class="flabel">${FLOORS[f]}</h2><div class="rooms${f===2?" two":""}">${
-  ROOMS.filter(r=>r.floor===f).map(r=>{const ag=AGENTS.filter(a=>a.room===r.id);const props=r.props.filter(p=>p!=="alarm");
-   return `<div class="room${r.wide?" wide":""}" style="--rw:${r.rw};--f1:${r.f1};--f2:${r.f2}">
-   <div class="rwall"><span class="rsign">${r.name}</span><span class="rsub">${r.sub}</span><span class="rcount" data-rcount="${r.id}">0 งาน</span></div>
-   <div class="stage">${r.props.includes("alarm")?'<span class="prop" style="width:40px" aria-hidden="true">'+PROP.alarm+'</span>':""}
-   ${props.slice(0,1).map(propHtml).join("")}${ag.map(station).join("")}${props.slice(1).map(propHtml).join("")}</div></div>`}).join("")}</div></section>`).join("");
+ $("building").innerHTML=[1,2,3].map(f=>{const rs=ROOMS.filter(r=>r.floor===f);if(!rs.length)return "";
+  return `<section class="floor"><h2 class="flabel">${FLOORS[f]}</h2><div class="rooms${rs.filter(r=>!r.wide).length===4?" two":""}">${
+  rs.map(r=>`<div class="room${r.wide?" wide":""}" data-room="${r.id}" style="--rw:${r.rw};--f1:${r.f1};--f2:${r.f2}">
+   <div class="rwall"><span class="rsign">${esc(r.name)}</span><span class="rsub">${esc(r.sub)}</span><button type="button" class="redit" data-redit="${r.id}">แก้ห้องนี้</button><span class="rcount" data-rcount="${r.id}">0 งาน</span></div>
+   <div class="stage">${r.items.map(t=>t==="board"?propHtml("board"):t.startsWith("agent:")?station(agent(t.slice(6))):propHtml(t.slice(5))).join("")}</div></div>`).join("")}</div></section>`}).join("");
+ if(S.view&&S.view.type==="agent")document.querySelector(`.st[data-agent="${S.view.id}"]`)?.classList.add("on");
 }
 function renderCounts(){
  const open=S.tasks.filter(t=>t.status!=="done");
- AGENTS.forEach(a=>{const n=open.filter(t=>t.agent===a.id).length,b=document.querySelector(`[data-badge="${a.id}"]`);if(b){b.textContent=n;b.classList.toggle("show",n>0)}});
+ AGENTS.forEach(a=>{const n=open.filter(t=>t.agent===a.id).length,b=document.querySelector(`[data-badge="${a.id}"]`);if(b){b.textContent=n;b.classList.toggle("show",n>0)}
+  document.querySelector(`.st[data-agent="${a.id}"]`)?.classList.toggle("wait",S.tasks.some(t=>t.agent===a.id&&t.status==="todo"))});
  ROOMS.forEach(r=>{const el=document.querySelector(`[data-rcount="${r.id}"]`);if(el)el.textContent=open.filter(t=>t.room===r.id).length+" งาน"});
  const wk=weekHours();
  $("stats").innerHTML=`<div class="stat hot"><b>${S.tasks.filter(t=>t.status==="todo").length}</b><span>งานค้าง</span></div>
@@ -272,10 +353,62 @@ function renderCounts(){
 function weekHours(){const d=new Date(today()+"T00:00:00Z"),dow=(d.getUTCDay()+6)%7;d.setUTCDate(d.getUTCDate()-dow);const mon=d.toISOString().slice(0,10);
  return S.logs.filter(l=>String(l.date).slice(0,10)>=mon).reduce((s,l)=>s+(Number(l.hours)||0),0)}
 
+// ── Character states (idea from Pixel Agents) ───────────────
+const stEl=id=>document.querySelector(`.st[data-agent="${id}"]`);
+function say(id,text,ms=2200){const el=stEl(id),b=document.querySelector(`[data-bub="${id}"]`);if(!el||!b)return;b.textContent=text;el.classList.add("talk");
+ clearTimeout(el._t);el._t=setTimeout(()=>{el.classList.remove("talk");b.textContent=agent(id).say},ms)}
+function celebrate(id,text){const el=stEl(id);if(!el)return;el.classList.remove("done");void el.offsetWidth;el.classList.add("done");say(id,text||"เสร็จแล้ว!",2400);
+ setTimeout(()=>el.classList.remove("done"),2000)}
+function oops(id,text){const el=stEl(id);if(!el)return;el.classList.remove("err");void el.offsetWidth;el.classList.add("err");say(id,text||"อุ๊ย มีปัญหา",2400);setTimeout(()=>el.classList.remove("err"),1200)}
+const RM=matchMedia("(prefers-reduced-motion: reduce)");
+setInterval(()=>{// idle wander: a free character takes a few steps beside the desk
+ if(RM.matches||document.hidden||document.body.classList.contains("editing"))return;
+ const idle=AGENTS.filter(a=>!S.busy[a.id]&&!(S.view&&S.view.id===a.id));if(!idle.length)return;
+ const a=idle[Math.floor(Math.random()*idle.length)],el=stEl(a.id);if(!el)return;
+ const wk=el.querySelector(".wk"),fl=el.querySelector(".fl"),cur=+(wk.dataset.dx||0),dx=Math.random()<.35?0:Math.round((Math.random()*2-1)*30);
+ if(dx===cur)return;fl.classList.toggle("flip",dx<cur);wk.dataset.dx=dx;wk.style.transform=`translateX(${dx}px)`;
+ el.classList.add("walking");setTimeout(()=>el.classList.remove("walking"),1400)},2600);
+
+// ── Sound (optional, off by default) ─────────────────────────
+const SND={on:false,ctx:null};
+try{SND.on=localStorage.getItem("office-sound")==="1"}catch(e){}
+function sndBtn(){const b=$("sndbtn");b.textContent="เสียง: "+(SND.on?"เปิด":"ปิด");b.setAttribute("aria-pressed",SND.on)}
+function beep(kind){if(!SND.on)return;try{SND.ctx=SND.ctx||new (window.AudioContext||window.webkitAudioContext)();const c=SND.ctx,t0=c.currentTime;
+ const seq={done:[523,659,784,1047],msg:[880,1175],err:[220,165],assign:[660]}[kind]||[660];
+ seq.forEach((f,i)=>{const o=c.createOscillator(),g=c.createGain();o.type="square";o.frequency.value=f;g.gain.setValueAtTime(.0001,t0+i*.09);
+  g.gain.exponentialRampToValueAtTime(.06,t0+i*.09+.01);g.gain.exponentialRampToValueAtTime(.0001,t0+i*.09+.085);o.connect(g).connect(c.destination);o.start(t0+i*.09);o.stop(t0+i*.09+.09)})}catch(e){}}
+
+// ── Layout editor ────────────────────────────────────────────
+function setEditing(on){document.body.classList.toggle("editing",on);$("editbtn").setAttribute("aria-pressed",on);$("editbtn").textContent=on?"กำลังแก้ layout":"แก้ layout";
+ ["lsave","lcancel","lreset"].forEach(id=>$(id).hidden=!on);
+ if(on){AGENTS.forEach(a=>{const w=stEl(a.id)?.querySelector(".wk");if(w){w.dataset.dx=0;w.style.transform=""}});toast("โหมดแก้ layout: คลิกห้องที่ต้องการแก้")}
+ else if(S.view&&S.view.type==="room")closePanel()}
+const dirty=()=>JSON.stringify(L)!==SAVED;
+function openRoomEdit(rid){S.view={type:"room",id:rid};document.querySelectorAll(".st").forEach(s=>s.classList.remove("on"));$("app").classList.add("open");renderPanel()}
+function renderRoomEdit(r){const sameFloor=ROOMS.filter(q=>q.floor===r.floor),idx=sameFloor.indexOf(r);
+ const label=t=>t==="board"?"บอร์ด Activities":t.startsWith("agent:")?(a=>a.name+" · "+a.role)(agent(t.slice(6))):FURN[t.slice(5)][0];
+ $("pbody").innerHTML=`<div class="frm">
+  <div class="row"><label>ชื่อห้อง<input data-rf="name" maxlength="30" value="${esc(r.name)}"></label><label>คำอธิบาย<input data-rf="sub" maxlength="40" value="${esc(r.sub)}"></label></div>
+  <div class="row"><label>ชั้น<select data-rf="floor">${[1,2,3].map(f=>`<option value="${f}"${r.floor===f?" selected":""}>${FLOORS[f]}</option>`).join("")}</select></label>
+   <label>ตำแหน่งในชั้น<span class="acts" style="margin:0"><button type="button" class="btn s" data-rmove="-1"${idx<=0?" disabled":""}>← ซ้าย</button><button type="button" class="btn s" data-rmove="1"${idx>=sameFloor.length-1?" disabled":""}>ขวา →</button>
+   <label style="display:flex;align-items:center;gap:6px;font-weight:500"><input type="checkbox" data-rf="wide" style="width:18px;height:18px;padding:0"${r.wide?" checked":""}> เต็มแถว</label></span></label></div>
+  <label>สีผนัง<div class="sw">${WALLS.map(c=>`<button type="button" data-rw="${c}" style="background:${c}" aria-label="สีผนัง ${c}" aria-pressed="${r.rw===c}"></button>`).join("")}</div></label>
+  <label>สีพื้น<div class="sw">${FLOORPAIRS.map((c,i)=>`<button type="button" data-rfl="${i}" style="background:repeating-linear-gradient(0deg,${c[0]} 0 6px,${c[1]} 6px 8px)" aria-label="สีพื้นแบบที่ ${i+1}" aria-pressed="${r.f1===c[0]}"></button>`).join("")}</div></label></div>
+ <div class="sec">ของในห้อง (เรียงซ้าย → ขวา)</div>
+ ${r.items.map((t,i)=>`<div class="it"><span>${esc(label(t))}</span>
+  <button type="button" data-imove="${i}:-1" aria-label="เลื่อนไปซ้าย"${i===0?" disabled":""}>←</button><button type="button" data-imove="${i}:1" aria-label="เลื่อนไปขวา"${i===r.items.length-1?" disabled":""}>→</button>
+  ${t.startsWith("prop:")?`<button type="button" data-idel="${i}" aria-label="เอาออก">✕</button>`:`<select data-ito="${i}" aria-label="ย้ายไปห้อง"><option value="">ย้ายไปห้อง…</option>${ROOMS.filter(q=>q!==r).map(q=>`<option value="${q.id}">${esc(q.name)}</option>`).join("")}</select>`}</div>`).join("")||'<p class="empty">ห้องว่าง</p>'}
+ <div class="acts"><select id="addf" aria-label="เฟอร์นิเจอร์">${Object.entries(FURN).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join("")}</select><button type="button" class="btn s" data-iadd="1"${r.items.length>=14?" disabled":""}>+ เพิ่มเฟอร์นิเจอร์</button></div>
+ <p class="empty" style="margin-top:12px">เห็นผลทันทีบนหน้าจอ แต่ต้องกด "บันทึก layout" ด้านบนจึงจะเก็บถาวร</p>`}
+function editRoom(fn){const r=ROOMS.find(q=>q.id===S.view.id);if(!r)return;fn(r);applyLayout(L);renderPanel()}
+async function saveLayout(){const b=$("lsave");b.disabled=true;const r=await gsPost("saveOfficeLayout",{layout:JSON.stringify(L)});b.disabled=false;
+ if(r.ok){SAVED=JSON.stringify(L);toast("บันทึก layout แล้ว");beep("done");setEditing(false)}else toast(r.error||"บันทึก layout ไม่สำเร็จ")}
+
 // ── Data ─────────────────────────────────────────────────────
 async function loadAll(){
- const [t,l]=await Promise.all([gsGet("officetasks"),gsGet("officelogs")]);
+ const [t,l,lay]=await Promise.all([gsGet("officetasks"),gsGet("officelogs"),gsGet("officelayout")]);
  if(t.ok)S.tasks=t.data||[];if(l.ok)S.logs=l.data||[];
+ if(lay.ok&&lay.data&&!document.body.classList.contains("editing")){applyLayout(lay.data);SAVED=JSON.stringify(L)}
  if(!t.ok||!l.ok)toast("โหลดข้อมูลจาก Google Sheet ไม่ได้ — ตรวจว่า deploy Apps Script เวอร์ชันใหม่แล้ว");
  renderCounts();if(S.view)renderPanel();
 }
@@ -298,6 +431,8 @@ function renderPanel(){const v=S.view;if(!v)return;
   setTabs([["chat","แชท"],["tasks",`งานที่มอบหมาย (${mine.filter(t=>t.status!=="done").length})`]]);
   $("compose").hidden=S.tab!=="chat";
   S.tab==="chat"?renderChat(a):renderAgentTasks(a,mine);
+ }else if(v.type==="room"){const r=ROOMS.find(q=>q.id===v.id);
+  $("pav").innerHTML="";$("pname").textContent="แก้ห้อง: "+r.name;$("psub").textContent=FLOORS[r.floor]+" · ของ "+r.items.length+" ชิ้น";$("ptabs").innerHTML="";$("compose").hidden=true;renderRoomEdit(r);
  }else{
   $("pav").innerHTML="";$("pname").textContent="Activities";$("psub").textContent="งาน · Log การทำงาน · แชทล่าสุด";
   setTabs([["tasks","งานทั้งหมด"],["log","Log การทำงาน"],["feed","แชทล่าสุด"]]);$("compose").hidden=true;
@@ -333,7 +468,7 @@ function renderAllTasks(){
  let list=S.tasks.slice().reverse();
  if(S.fRoom)list=list.filter(t=>t.room===S.fRoom);
  if(S.fStatus==="open")list=list.filter(t=>t.status!=="done");else if(S.fStatus)list=list.filter(t=>t.status===S.fStatus);
- $("pbody").innerHTML=`<div class="filters"><select id="froom" aria-label="ห้อง"><option value="">ทุกห้อง</option>${ROOMS.map(r=>`<option value="${r.id}"${S.fRoom===r.id?" selected":""}>${r.name}</option>`).join("")}</select>
+ $("pbody").innerHTML=`<div class="filters"><select id="froom" aria-label="ห้อง"><option value="">ทุกห้อง</option>${ROOMS.map(r=>`<option value="${r.id}"${S.fRoom===r.id?" selected":""}>${esc(r.name)}</option>`).join("")}</select>
   <select id="fstat" aria-label="สถานะ">${[["open","ยังไม่เสร็จ"],["","ทั้งหมด"],["todo","ค้าง"],["inprog","กำลังทำ"],["done","เสร็จ"]].map(([k,v])=>`<option value="${k}"${S.fStatus===k?" selected":""}>${v}</option>`).join("")}</select></div>
   ${list.length?list.map(t=>taskCard(t,true)).join(""):'<p class="empty">ไม่มีงานตามตัวกรองนี้ — มอบหมายงานได้โดยคลิกตัวละครแล้วไปแท็บ "งานที่มอบหมาย"</p>'}`}
 
@@ -345,7 +480,7 @@ function renderLog(){
  $("pbody").innerHTML=`<div class="sum"><div><b>${th.toFixed(1)}</b><span>ชม. วันนี้</span></div><div><b>${weekHours().toFixed(1)}</b><span>ชม. สัปดาห์นี้</span></div><div><b>${mh.toFixed(1)}</b><span>ชม. เดือนนี้</span></div></div>
  <form class="frm" id="lform"><div class="row"><label>วันที่<input id="ld" type="date" required value="${today()}"></label><label>ชั่วโมง<input id="lh" type="number" min="0" max="24" step="0.25" required placeholder="เช่น 2.5"></label></div>
   <div class="row"><label>โปรเจกต์<input id="lp" list="plist" maxlength="100" required placeholder="เช่น Carsem CSIE"></label>
-  <label>ห้อง/แผนก<select id="lr">${ROOMS.map(r=>`<option value="${r.id}">${r.name}</option>`).join("")}</select></label></div>
+  <label>ห้อง/แผนก<select id="lr">${ROOMS.map(r=>`<option value="${r.id}">${esc(r.name)}</option>`).join("")}</select></label></div>
   <datalist id="plist">${projects.map(p=>`<option value="${esc(p)}">`).join("")}</datalist>
   <label>ทำอะไรไป<textarea id="ldt" rows="2" required placeholder="เช่น ประชุม UAT kickoff, แก้ spec interface"></textarea></label>
   <button class="btn" type="submit">+ บันทึก Log</button></form>
@@ -365,22 +500,39 @@ async function sendChat(text){const v=S.view;if(!v||v.type!=="agent")return;cons
  h.push({role:"user",content:text});$("ctext").value="";S.busy[a.id]=true;renderCounts();renderPanel();
  const r=await gsPost("agentChat",{agent:a.id,room:a.room,system:a.sys+COMMON,history,text});
  S.busy[a.id]=false;
- if(r.ok&&r.reply)h.push({role:"assistant",content:r.reply});
- else h.push({role:"assistant",content:r.error||"ติดต่อ Apps Script ไม่ได้ — ตรวจว่า deploy เวอร์ชันใหม่แล้ว",err:true});
+ if(r.ok&&r.reply){h.push({role:"assistant",content:r.reply});say(a.id,"ตอบแล้ว!",1800);beep("msg")}
+ else{h.push({role:"assistant",content:r.error||"ติดต่อ Apps Script ไม่ได้ — ตรวจว่า deploy เวอร์ชันใหม่แล้ว",err:true});oops(a.id);beep("err")}
  renderCounts();if(S.view&&S.view.id===a.id)renderPanel()}
 
 async function runTask(id){const t=S.tasks.find(x=>x.id===id);if(!t)return;const a=agent(t.agent);if(!a)return;
- const key="task:"+id;if(S.busy[key])return;S.busy[key]=true;S.busy[a.id]=true;
+ const key="task:"+id;if(S.busy[key])return;S.busy[key]=true;S.busy[a.id]=true;renderCounts();
  await saveTask({...t,status:"inprog"});renderPanel();
  const text=`[งานที่ได้รับมอบหมาย]\nงาน: ${t.title}\n${t.detail?"รายละเอียด/ข้อมูลประกอบ:\n"+t.detail+"\n":""}${t.due?"กำหนดส่ง: "+t.due+"\n":""}\nทำงานนี้และส่งผลงานที่ใช้ได้จริง ถ้าข้อมูลไม่พอ ให้ระบุว่าต้องการข้อมูลอะไรเพิ่ม`;
  const r=await gsPost("agentChat",{agent:a.id,room:a.room,system:a.sys+COMMON,history:[],text,save:false});
  S.busy[key]=false;S.busy[a.id]=false;
  const cur=S.tasks.find(x=>x.id===id)||t;
- if(r.ok&&r.reply){await saveTask({...cur,status:"done",result:r.reply});toast(`${a.name} ส่งผลงานแล้ว`)}
- else{await saveTask({...cur,status:"todo"});toast(r.error||"สั่งงานไม่สำเร็จ")}
+ if(r.ok&&r.reply){await saveTask({...cur,status:"done",result:r.reply});toast(`${a.name} ส่งผลงานแล้ว`);celebrate(a.id);beep("done")}
+ else{await saveTask({...cur,status:"todo"});toast(r.error||"สั่งงานไม่สำเร็จ");oops(a.id);beep("err")}
  renderCounts();renderPanel()}
 
 document.addEventListener("click",async e=>{const el=e.target;
+ if(el.closest("#sndbtn")){SND.on=!SND.on;try{localStorage.setItem("office-sound",SND.on?"1":"0")}catch(err){}sndBtn();beep("msg");return}
+ if(el.closest("#editbtn")){if(!document.body.classList.contains("editing")){setEditing(true);return}
+  if(dirty()&&!confirmTwice($("editbtn"),"ทิ้งการแก้ไข?"))return;applyLayout(JSON.parse(SAVED));setEditing(false);return}
+ if(el.closest("#lsave")){saveLayout();return}
+ if(el.closest("#lcancel")){applyLayout(JSON.parse(SAVED));setEditing(false);return}
+ if(el.closest("#lreset")){applyLayout(defaultLayout());if(S.view&&S.view.type==="room")renderPanel();toast("คืนค่าเริ่มต้นแล้ว — กด บันทึก layout เพื่อเก็บ");return}
+ if(document.body.classList.contains("editing")){
+  const rm=el.closest("[data-redit]")||el.closest(".room");if(rm){openRoomEdit(rm.dataset.redit||rm.dataset.room);return}
+  const b=el.closest("[data-rmove],[data-rw],[data-rfl],[data-imove],[data-idel],[data-iadd]");
+  if(b&&S.view&&S.view.type==="room"){editRoom(r=>{
+   if(b.dataset.rmove){const same=L.rooms.filter(q=>q.floor===r.floor),j=same.indexOf(r)+(+b.dataset.rmove),o=same[j];if(o){const a=L.rooms.indexOf(r),c=L.rooms.indexOf(o);L.rooms[a]=o;L.rooms[c]=r}}
+   else if(b.dataset.rw)r.rw=b.dataset.rw;
+   else if(b.dataset.rfl){const c=FLOORPAIRS[+b.dataset.rfl];r.f1=c[0];r.f2=c[1]}
+   else if(b.dataset.imove){const[i,d]=b.dataset.imove.split(":").map(Number),j=i+d;if(j>=0&&j<r.items.length)[r.items[i],r.items[j]]=[r.items[j],r.items[i]]}
+   else if(b.dataset.idel)r.items.splice(+b.dataset.idel,1);
+   else if(b.dataset.iadd&&r.items.length<14)r.items.push("prop:"+$("addf").value)});return}
+ }
  const st=el.closest(".st");if(st){openAgent(st.dataset.agent);return}
  if(el.closest("[data-act]")){openAct();return}
  const tab=el.closest("[data-tab]");if(tab){S.tab=tab.dataset.tab;renderPanel();if(S.tab==="feed")gsGet("officechat").then(r=>{if(r.ok){S.feed=r.data||[];if(S.tab==="feed")renderPanel()}});return}
@@ -400,6 +552,9 @@ function confirmTwice(btn,label){if(btn.dataset.armed){return true}btn.dataset.a
  setTimeout(()=>{if(btn.isConnected){delete btn.dataset.armed;btn.textContent=old}},3000);return false}
 
 document.addEventListener("change",async e=>{const el=e.target;
+ if(el.dataset.rf&&S.view&&S.view.type==="room"){editRoom(r=>{const k=el.dataset.rf;
+  if(k==="wide")r.wide=el.checked;else if(k==="floor"){r.floor=+el.value;L.rooms.splice(L.rooms.indexOf(r),1);L.rooms.push(r)}else r[k]=el.value.trim().slice(0,k==="name"?30:40)||(k==="name"?r.name:"")});return}
+ if(el.dataset.ito&&S.view&&S.view.type==="room"&&el.value){const to=el.value;if(L.rooms.find(q=>q.id===to).items.length>=14){toast("ห้องนั้นเต็มแล้ว (สูงสุด 14 ชิ้น)");el.value="";return}editRoom(r=>{const tok=r.items.splice(+el.dataset.ito,1)[0];L.rooms.find(q=>q.id===to).items.push(tok)});return}
  if(el.id==="froom"){S.fRoom=el.value;renderPanel();return}
  if(el.id==="fstat"){S.fStatus=el.value;renderPanel();return}
  if(el.dataset.status){const t=S.tasks.find(x=>x.id===el.dataset.status);if(t){await saveTask({...t,status:el.value});renderPanel()}}
@@ -408,7 +563,7 @@ document.addEventListener("submit",async e=>{const f=e.target;
  if(f.id==="compose"){e.preventDefault();sendChat($("ctext").value);return}
  if(f.id==="tform"){e.preventDefault();const a=agent(S.view.id),btn=f.querySelector("button");btn.disabled=true;
   const t=await saveTask({title:$("tt").value.trim(),detail:$("td").value.trim(),due:$("tdue").value,agent:a.id,room:a.room,status:"todo",date:today()+" "+new Date().toLocaleTimeString("en-GB",{timeZone:"Asia/Bangkok",hour:"2-digit",minute:"2-digit"})});
-  btn.disabled=false;if(t){toast("มอบหมายงานให้ "+a.name+" แล้ว");renderPanel()}return}
+  btn.disabled=false;if(t){toast("มอบหมายงานให้ "+a.name+" แล้ว");say(a.id,"รับทราบ!",1800);beep("assign");renderPanel()}return}
  if(f.id==="lform"){e.preventDefault();const btn=f.querySelector("button");btn.disabled=true;
   const rec={date:$("ld").value,hours:$("lh").value,project:$("lp").value.trim(),room:$("lr").value,detail:$("ldt").value.trim()};
   const r=await gsPost("saveOfficeLog",rec);btn.disabled=false;
@@ -418,7 +573,7 @@ $("ctext").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.is
 $("pclose").addEventListener("click",closePanel);
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&S.view)closePanel()});
 
-renderBuilding();renderCounts();loadAll();
+applyLayout(defaultLayout());SAVED=JSON.stringify(L);sndBtn();loadAll();
 }
 </script>
 </body>
