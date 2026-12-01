@@ -27,6 +27,9 @@ const SH = {
   portfolio:  'Portfolio',
   investment: 'การลงทุน',
   dividend:   'เงินปันผล',
+  office_chat: 'Office-แชท',
+  office_task: 'Office-งาน',
+  office_log:  'Office-Log',
 };
 
 const HDR = {
@@ -36,6 +39,9 @@ const HDR = {
   portfolio:  ['ID','ชื่อ','วันที่สร้าง'],
   investment: ['ID','PortfolioID','ประเภท','Symbol','ชื่อ','จำนวน','ราคาทุน','ราคาตลาด','หมายเหตุ'],
   dividend:   ['ID','PortfolioID','วันที่','จำนวนเงิน','Symbol','ประเภท','หมายเหตุ'],
+  office_chat: ['ID','เวลา','Agent','ห้อง','ผู้พูด','ข้อความ'],
+  office_task: ['ID','วันที่สร้าง','ห้อง','Agent','งาน','รายละเอียด','Status','Due','ผลลัพธ์','อัปเดตล่าสุด'],
+  office_log:  ['ID','วันที่','โปรเจกต์','ห้อง/แผนก','ชั่วโมง','รายละเอียด'],
 };
 
 const FIELDS = {
@@ -45,6 +51,9 @@ const FIELDS = {
   portfolio:  ['id','name','created_at'],
   investment: ['id','portfolio_id','type','symbol','name','qty','cost_price','current_price','note'],
   dividend:   ['id','portfolio_id','date','amount','symbol','type','note'],
+  office_chat: ['id','time','agent','room','role','content'],
+  office_task: ['id','date','room','agent','title','detail','status','due','result','updated'],
+  office_log:  ['id','date','project','room','hours','detail'],
 };
 
 // ── Utilities ─────────────────────────────────────────────────
@@ -113,6 +122,9 @@ function doGet(e) {
       case 'portfolios':  data = getPortfolios(); break;
       case 'investments': data = getInvestments(e.parameter.portfolio || ''); break;
       case 'dividends':   data = getDividends(e.parameter.portfolio || '');   break;
+      case 'officechat':  data = getOfficeChat(e.parameter.agent || '');  break;
+      case 'officetasks': data = getOfficeRows('office_task');            break;
+      case 'officelogs':  data = getOfficeRows('office_log');             break;
       default: return jsonResp({ ok: true, message: 'Rukphong Dashboard API v1 🚀' });
     }
     return jsonResp({ ok: true, data });
@@ -168,6 +180,13 @@ function doPost(e) {
       case 'deleteInvestment': deleteById('investment', record.id); result = {ok:true}; break;
       case 'saveDividend':     result = saveDividend(record);                        break;
       case 'deleteDividend':   deleteById('dividend', record.id);  result = {ok:true}; break;
+      // ── Consultant Office (docs/office.html) ──
+      case 'agentChat':        result = agentChatApi(record);                        break;
+      case 'clearOfficeChat':  result = clearOfficeChat(record.agent || '');         break;
+      case 'saveOfficeTask':   result = saveOfficeRow('office_task', record);        break;
+      case 'deleteOfficeTask': deleteById('office_task', record.id); result = {ok:true}; break;
+      case 'saveOfficeLog':    result = saveOfficeRow('office_log', record);         break;
+      case 'deleteOfficeLog':  deleteById('office_log', record.id);  result = {ok:true}; break;
     }
     return jsonResp(result);
 
@@ -777,6 +796,149 @@ function smartClassifyApi(text) {
     expenses:      r.expenses,
     notes:         r.notes,
   };
+}
+
+// ── CONSULTANT OFFICE (docs/office.html) ──────────────────────
+//
+//  ชีต: Office-แชท, Office-งาน, Office-Log (สร้างเองอัตโนมัติ)
+//  Agent ตอบด้วย Gemini — ใช้ GEMINI_API_KEY ตัวเดียวกับ Smart Import
+//  บทบาท (system prompt) ของแต่ละ agent ส่งมาจากหน้าเว็บ
+
+function nowStamp() {
+  return Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyy-MM-dd HH:mm');
+}
+
+// ชีตของ office เก็บทุกคอลัมน์เป็นข้อความ (กัน Sheets แปลงวันที่/ตัวเลขเอง)
+function officeSheet(type) {
+  const sh = getOrCreate(SH[type], HDR[type]);
+  const flag = 'fmt_' + type;
+  if (!P.getProperty(flag)) {
+    sh.getRange(1, 1, sh.getMaxRows(), HDR[type].length).setNumberFormat('@');
+    P.setProperty(flag, '1');
+  }
+  return sh;
+}
+
+// กันข้อความที่ขึ้นต้นด้วย = + - @ ถูกตีความเป็นสูตร
+function cellText(v, max) {
+  let s = v === undefined || v === null ? '' : String(v);
+  if (max) s = s.slice(0, max);
+  return /^[=+\-@]/.test(s) ? "'" + s : s;
+}
+
+function getOfficeRows(type) {
+  return sheetToObjects(officeSheet(type), FIELDS[type]);
+}
+
+function saveOfficeRow(type, r) {
+  r = r || {};
+  if (r.id) deleteById(type, r.id);
+  const sh = officeSheet(type);
+  const id = r.id || uid();
+  let row;
+  if (type === 'office_task') {
+    row = [id, r.date || nowStamp(), r.room, r.agent, cellText(r.title, 500), cellText(r.detail, 20000),
+           r.status || 'todo', r.due || '', cellText(r.result, 45000), nowStamp()];
+  } else {
+    row = [id, r.date || today(), cellText(r.project, 200), r.room || '', String(Number(r.hours) || 0), cellText(r.detail, 5000)];
+  }
+  sh.appendRow(row.map(v => v === undefined ? '' : v));
+  return { ok: true, id };
+}
+
+function getOfficeChat(agent) {
+  const all = getOfficeRows('office_chat');
+  if (agent) return all.filter(m => m.agent === agent).slice(-60);
+  return all.slice(-80);   // ไม่ระบุ agent = feed แชทล่าสุดทุกคน
+}
+
+function clearOfficeChat(agent) {
+  if (!agent) return { ok: false, error: 'ไม่ระบุ agent' };
+  const sh = officeSheet('office_chat');
+  const data = sh.getDataRange().getValues();
+  for (let i = data.length - 1; i >= 1; i--) {
+    if (String(data[i][2]) === agent) sh.deleteRow(i + 1);
+  }
+  return { ok: true };
+}
+
+/** {action:'agentChat', record:{agent, room, system, history:[{role,content}], text, save}} */
+function agentChatApi(r) {
+  try {
+    r = r || {};
+    const text = String(r.text || '').trim();
+    if (!text) return { ok: false, error: 'ไม่มีข้อความ' };
+
+    let contents = (Array.isArray(r.history) ? r.history : []).slice(-16)
+      .filter(m => m && m.content)
+      .map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: String(m.content).slice(0, 6000) }] }));
+    contents.push({ role: 'user', parts: [{ text: text.slice(0, 12000) }] });
+    while (contents.length && contents[0].role !== 'user') contents.shift();
+    // รวมข้อความที่ผู้พูดซ้ำกันติดกัน (Gemini ต้องการสลับ user/model)
+    contents = contents.reduce((acc, c) => {
+      const last = acc[acc.length - 1];
+      if (last && last.role === c.role) last.parts[0].text += '\n\n' + c.parts[0].text;
+      else acc.push(c);
+      return acc;
+    }, []);
+
+    const reply = _geminiChat(String(r.system || '').slice(0, 6000), contents);
+    if (!reply) return { ok: false, error: P.getProperty('GEMINI_API_KEY') ? 'เรียก Gemini ไม่สำเร็จ: ' + _lastGeminiError : 'ยังไม่ได้ตั้ง GEMINI_API_KEY ใน Script Properties' };
+
+    if (r.save !== false) {
+      const sh = officeSheet('office_chat');
+      const base = uid(), t = nowStamp();
+      sh.appendRow([base + '-u', t, r.agent || '', r.room || '', 'user', cellText(text, 45000)]);
+      sh.appendRow([base + '-a', t, r.agent || '', r.room || '', 'assistant', cellText(reply, 45000)]);
+    }
+    return { ok: true, reply };
+  } catch (e) {
+    Logger.log('agentChatApi error: ' + e);
+    return { ok: false, error: e.message || String(e) };
+  }
+}
+
+function _geminiChat(system, contents) {
+  _lastGeminiError = '';
+  const apiKey = P.getProperty('GEMINI_API_KEY');
+  if (!apiKey) return null;
+  const baseCfg = { temperature: 0.5, maxOutputTokens: 4096 };
+
+  for (const model of GEMINI_MODELS) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+    for (const withThinking of [true, false]) {
+      const cfg = withThinking ? Object.assign({ thinkingConfig: { thinkingBudget: 0 } }, baseCfg) : baseCfg;
+      const payload = { contents, generationConfig: cfg };
+      if (system) payload.systemInstruction = { parts: [{ text: system }] };
+      try {
+        const res = UrlFetchApp.fetch(url, {
+          method: 'post', contentType: 'application/json',
+          headers: { 'x-goog-api-key': apiKey },
+          payload: JSON.stringify(payload), muteHttpExceptions: true,
+        });
+        const code = res.getResponseCode();
+        if (code !== 200) {
+          _lastGeminiError = `${model} HTTP ${code}: ${_geminiErrMsg(res.getContentText())}`;
+          Logger.log('GeminiChat ' + _lastGeminiError);
+          if (code === 400 && withThinking) continue;
+          break;
+        }
+        const resp  = JSON.parse(res.getContentText());
+        const cand  = resp && resp.candidates && resp.candidates[0];
+        const parts = (cand && cand.content && cand.content.parts) || [];
+        const out   = parts.map(p => p.text || '').join('').trim();
+        if (!out) {
+          _lastGeminiError = `${model} ตอบว่าง (finishReason: ${(cand && cand.finishReason) || '?'})`;
+          break;
+        }
+        return out;
+      } catch (e) {
+        _lastGeminiError = `${model}: ${e.message || e}`;
+        break;
+      }
+    }
+  }
+  return null;
 }
 
 // ─────────────────────────────────────────────────────────────
