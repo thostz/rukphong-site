@@ -126,6 +126,7 @@ function doGet(e) {
       case 'officetasks': data = getOfficeRows('office_task');            break;
       case 'officelogs':  data = getOfficeRows('office_log');             break;
       case 'officelayout': data = getOfficeLayout();                      break;
+      case 'osrecords':   _osGuard(e.parameter.token); data = getOsRecords(e.parameter.kind || '', e.parameter.room || ''); break;
       default: return jsonResp({ ok: true, message: 'Rukphong Dashboard API v1 🚀' });
     }
     return jsonResp({ ok: true, data });
@@ -189,6 +190,11 @@ function doPost(e) {
       case 'saveOfficeLog':    result = saveOfficeRow('office_log', record);         break;
       case 'deleteOfficeLog':  deleteById('office_log', record.id);  result = {ok:true}; break;
       case 'saveOfficeLayout': result = saveOfficeLayout(record.layout);        break;
+      // ── Mega Project (docs/os.html + local/ Claude Code) ──
+      case 'saveOsRecord':     result = _osSafe(record, () => saveOsRecord(record));                 break;
+      case 'saveOsBatch':      result = _osSafe(record, () => saveOsBatch(record.records));          break;
+      case 'deleteOsRecord':   result = _osSafe(record, () => ({ ok: deleteById('os', record.id) || true })); break;
+      case 'osAssist':         result = _osSafe(record, () => osAssist(record));                     break;
     }
     return jsonResp(result);
 
@@ -972,4 +978,227 @@ function replyToLine(token, replyToken, text) {
     payload: JSON.stringify({ replyToken, messages: [{ type: 'text', text }] }),
     muteHttpExceptions: true,
   });
+}
+
+// ── MEGA PROJECT (docs/os.html + local/ Claude Code) ──────────
+//
+//  ชีต: OS-ข้อมูล (สร้างเองอัตโนมัติ) — ทุกห้องใช้ชีตเดียว แยกด้วยคอลัมน์ "ชนิด"
+//  เช่น raid, milestone, followup, approval, brief, inbox, defect, opp, cert, bill …
+//  หน้าเว็บ docs/os.html และ local/os_api.py (Claude Code บนเครื่อง) อ่าน/เขียนผ่าน action เหล่านี้
+
+//  ความปลอดภัย: ตั้ง Script Property OS_TOKEN (ข้อความลับยาวๆ) แล้วทุก action ของ Mega Project ต้องแนบ token เดียวกัน
+//  (หน้าเว็บถามครั้งเดียวแล้วจำในเครื่อง, local/ อ่านจาก local/.env) ถ้ายังไม่ตั้ง = เปิดเหมือน action อื่นของเว็บ
+
+function _osGuard(tok) {
+  const want = P.getProperty('OS_TOKEN');
+  if (want && String(tok || '') !== want) throw new Error('unauthorized: ต้องใส่ OS token');
+}
+function _osSafe(record, fn) {
+  try { _osGuard((record || {}).token); return fn(); }
+  catch (e) { return { ok: false, error: e.message || String(e) }; }
+}
+
+SH.os     = 'OS-ข้อมูล';
+HDR.os    = ['ID','ชนิด','ห้อง','โปรเจกต์','ประเภท','หัวข้อ','รายละเอียด','สถานะ','ผู้รับผิดชอบ','กำหนด','Priority','ที่มา','สร้างเมื่อ','อัปเดตล่าสุด','ผลลัพธ์'];
+FIELDS.os = ['id','kind','room','project','type','title','detail','status','owner','due','priority','source','created','updated','result'];
+
+function getOsRecords(kind, room) {
+  let rows = getOfficeRows('os');
+  if (kind) { const ks = kind.split(','); rows = rows.filter(r => ks.indexOf(r.kind) >= 0); }
+  if (room) rows = rows.filter(r => r.room === room);
+  return rows;
+}
+
+function _osRow(r, id, created) {
+  return [id, cellText(r.kind, 40), cellText(r.room, 40), cellText(r.project, 200), cellText(r.type, 60),
+          cellText(r.title, 500), cellText(r.detail, 45000), cellText(r.status || 'open', 40), cellText(r.owner, 200),
+          cellText(r.due, 20), cellText(r.priority, 20), cellText(r.source || 'web', 40), created, nowStamp(), cellText(r.result, 45000)];
+}
+
+// บันทึก 1 รายการ: มี id = แก้แถวเดิมในที่เดิม, ไม่มี id = เพิ่มแถวใหม่
+function saveOsRecord(r) {
+  r = r || {};
+  if (!r.kind) return { ok: false, error: 'ไม่ระบุชนิด (kind)' };
+  if (!r.title) return { ok: false, error: 'ไม่มีหัวข้อ (title)' };
+  const sh = officeSheet('os');
+  if (r.id) {
+    const ids = sh.getRange(1, 1, sh.getLastRow(), 1).getValues();
+    for (let i = 1; i < ids.length; i++) {
+      if (String(ids[i][0]) === String(r.id)) {
+        const created = sh.getRange(i + 1, 13).getValue() || nowStamp();
+        sh.getRange(i + 1, 1, 1, HDR.os.length).setValues([_osRow(r, String(r.id), created)]);
+        return { ok: true, id: String(r.id) };
+      }
+    }
+  }
+  const id = r.id ? String(r.id) : uid() + Math.floor(Math.random() * 1000);
+  sh.appendRow(_osRow(r, id, nowStamp()));
+  return { ok: true, id };
+}
+
+// บันทึกหลายรายการในครั้งเดียว (ใช้โดย Claude Code บนเครื่อง)
+function saveOsBatch(records) {
+  if (!Array.isArray(records)) return { ok: false, error: 'records ต้องเป็น array' };
+  if (records.length > 200) return { ok: false, error: 'ครั้งละไม่เกิน 200 รายการ' };
+  const out = records.map(r => saveOsRecord(r));
+  return { ok: out.every(x => x.ok), results: out };
+}
+
+// ── AI สำรอง (ใช้เมื่อ Claude Code บนเครื่องไม่ได้เปิด) ────────────
+//  ใช้ Gemini ตัวเดียวกับ Smart Import / Office (GEMINI_API_KEY)
+//  task: brief | psr | followup | mom | triage | plan | run | merge (เลขาสั่งงานแผนก)
+//  ตั้งให้ Morning Brief รันเองทุกเช้า: Triggers → Add Trigger → osDailyBrief → Time-driven → Day timer → 7am-8am
+
+const OS_CLOSED = ['done','closed','paid','passed','won','lost','live','signed-off','reimbursed','validated','sent',
+  'published','final','approved','rejected','revoked','inactive','agreed','expired'];
+const OS_TRIAGE_KINDS = ['inbox','raid','followup','milestone','meeting','cr','defect','case','opp','event','bill','ptask','capture'];
+
+function _osOpen() {
+  return getOfficeRows('os').filter(r => OS_CLOSED.indexOf(r.status) < 0 && ['brief','capture'].indexOf(r.kind) < 0);
+}
+
+function _osCompact(rows) {
+  return rows.slice(-150).map(r => [r.kind, r.project, r.type, r.title, r.status, r.owner, r.due, r.priority]
+    .filter(Boolean).join(' | ')).join('\n');
+}
+
+function _parseJsonLoose(s) {
+  s = String(s || '').replace(/```(json)?/g, '');
+  const a = s.indexOf('{'), b = s.lastIndexOf('}');
+  if (a < 0 || b < a) return null;
+  try { return JSON.parse(s.slice(a, b + 1)); } catch (e) { return null; }
+}
+
+function _osAsk(system, text) {
+  const out = _geminiChat(system, [{ role: 'user', parts: [{ text: String(text).slice(0, 30000) }] }]);
+  if (!out) throw new Error(P.getProperty('GEMINI_API_KEY') ? 'เรียก Gemini ไม่สำเร็จ: ' + _lastGeminiError : 'ยังไม่ได้ตั้ง GEMINI_API_KEY ใน Script Properties');
+  return out;
+}
+
+/** {action:'osAssist', record:{task, project, text, id}} */
+function osAssist(r) {
+  try {
+    r = r || {};
+    const RULE = 'ตอบเป็นภาษาไทย ใช้ศัพท์เทคนิคภาษาอังกฤษได้ กระชับ ห้ามแต่งตัวเลข ชื่อคน หรือข้อเท็จจริงที่ไม่มีในข้อมูล ถ้าข้อมูลไม่พอให้เขียนว่า "ไม่มีข้อมูล"';
+    const day = today();
+    if (r.task === 'brief') {
+      const open = _osOpen();
+      const text = _osAsk('คุณคือผู้ช่วยของ Project Manager สรุป Morning Brief วันนี้ (' + day + ') จากรายการงานที่ยังเปิดอยู่: '
+        + 'หัวข้อ 1) เกินกำหนด/ครบวันนี้ 2) 7 วันข้างหน้า 3) risk/issue สำคัญ 4) รออนุมัติ 5) 3 อย่างที่ควรทำก่อน. ' + RULE,
+        'รายการ (kind | project | type | title | status | owner | due | priority):\n' + (_osCompact(open) || '(ไม่มีรายการ)'));
+      return saveOsRecord({ kind: 'brief', room: 'lobby', type: 'daily', title: 'Morning Brief ' + day, detail: text, status: 'done', source: 'gemini' });
+    }
+    if (r.task === 'psr') {
+      if (!r.project) return { ok: false, error: 'ไม่ระบุโปรเจกต์' };
+      const rows = getOfficeRows('os').filter(x => x.project === r.project && x.kind !== 'brief');
+      const text = _osAsk('คุณคือ Project Manager ร่าง Project Status Report (PSR) รายสัปดาห์ภาษาอังกฤษสำหรับลูกค้า หัวข้อ: Overall status (RAG), '
+        + 'Accomplishments, Next week plan, Milestones, Risks & Issues, Decisions needed. ' + RULE.replace('ตอบเป็นภาษาไทย ใช้ศัพท์เทคนิคภาษาอังกฤษได้ ', ''),
+        'Project: ' + r.project + ' / week of ' + day + '\nRecords:\n' + (_osCompact(rows) || '(none)') + (r.text ? '\nNotes:\n' + r.text : ''));
+      return saveOsRecord({ kind: 'approval', room: 'pmo', project: r.project, type: 'psr', title: 'PSR ' + r.project + ' ' + day, detail: text, status: 'pending', source: 'gemini' });
+    }
+    if (r.task === 'followup') {
+      const f = getOfficeRows('os').filter(x => x.id === String(r.id))[0];
+      if (!f) return { ok: false, error: 'ไม่พบรายการ' };
+      const text = _osAsk('ร่างอีเมลทวงงานแบบสุภาพ สั้น ภาษาเดียวกับหัวข้องาน (ไทยหรืออังกฤษ) ไม่ต้องมี subject ' + RULE,
+        'งาน: ' + f.title + '\nผู้รับผิดชอบ: ' + (f.owner || '-') + '\nกำหนด: ' + (f.due || '-') + '\nโปรเจกต์: ' + (f.project || '-') + '\nรายละเอียด: ' + (f.detail || '-'));
+      return saveOsRecord({ kind: 'approval', room: f.room || 'pmo', project: f.project, type: 'email', owner: f.owner, title: 'ทวง: ' + f.title, detail: text, status: 'pending', source: 'gemini' });
+    }
+    if (r.task === 'mom') {
+      if (!r.text) return { ok: false, error: 'ไม่มีโน้ตประชุม' };
+      const js = _parseJsonLoose(_osAsk('สรุปประชุมจากโน้ต ตอบเป็น JSON เท่านั้น รูปแบบ {"mom":"ข้อความ MoM พร้อมส่ง (Attendees, Decisions, Action items, Next meeting)","actions":[{"title":"","owner":"","due":"YYYY-MM-DD หรือว่าง"}]} ' + RULE,
+        'โปรเจกต์: ' + (r.project || '-') + '\nโน้ต:\n' + r.text));
+      if (!js || !js.mom) return { ok: false, error: 'AI ตอบไม่เป็นรูปแบบที่อ่านได้ ลองใหม่อีกครั้ง' };
+      const res = saveOsRecord({ kind: 'approval', room: 'pmo', project: r.project, type: 'mom', title: 'MoM ' + (r.project || '') + ' ' + day, detail: js.mom, status: 'pending', source: 'gemini' });
+      const acts = (Array.isArray(js.actions) ? js.actions : []).slice(0, 30).filter(a => a && a.title)
+        .map(a => ({ kind: 'followup', room: 'pmo', project: r.project, title: a.title, owner: a.owner, due: /^\d{4}-\d{2}-\d{2}$/.test(a.due || '') ? a.due : '', status: 'open', source: 'gemini' }));
+      if (acts.length) saveOsBatch(acts);
+      return { ok: res.ok, id: res.id, actions: acts.length };
+    }
+    if (r.task === 'triage') {
+      if (!r.text) return { ok: false, error: 'ไม่มีข้อความ' };
+      const js = _parseJsonLoose(_osAsk('แยกข้อความ (อีเมล/แชท/โน้ต) เป็นรายการงาน ตอบเป็น JSON เท่านั้น รูปแบบ {"items":[{"kind":"","type":"","project":"","title":"","detail":"","owner":"","due":"YYYY-MM-DD หรือว่าง","priority":"high|medium|low หรือว่าง"}]} '
+        + 'kind ใช้ได้เฉพาะ: ' + OS_TRIAGE_KINDS.join(', ') + ' (inbox.type = ต้องตอบ|รอคนอื่น|FYI, raid.type = Risk|Action|Issue|Decision) '
+        + 'โปรเจกต์ที่รู้จัก: ' + (r.projects || '-') + ' ' + RULE, r.text));
+      const items = js && Array.isArray(js.items) ? js.items : null;
+      if (!items) return { ok: false, error: 'AI ตอบไม่เป็นรูปแบบที่อ่านได้ ลองใหม่อีกครั้ง' };
+      const FIRST = { milestone: 'planned', meeting: 'planned', cr: 'draft', opp: 'new', event: 'upcoming', bill: 'unpaid', ptask: 'todo' };
+      const ROOM = { inbox: 'lobby', capture: 'lobby', defect: 'func', case: 'func', opp: 'presales', event: 'personal', bill: 'personal', ptask: 'personal' };
+      const recs = items.slice(0, 40).filter(x => x && x.title && OS_TRIAGE_KINDS.indexOf(x.kind) >= 0).map(x => ({
+        kind: x.kind, room: ROOM[x.kind] || 'pmo', type: x.type, project: x.project, title: x.title, detail: x.detail, owner: x.owner,
+        due: /^\d{4}-\d{2}-\d{2}$/.test(x.due || '') ? x.due : '', priority: x.priority, status: FIRST[x.kind] || 'open', source: 'gemini' }));
+      if (!recs.length) return { ok: true, saved: 0 };
+      const b = saveOsBatch(recs);
+      return { ok: b.ok, saved: recs.length };
+    }
+    if (r.task === 'plan' || r.task === 'run' || r.task === 'merge') return _osDirective(r, RULE);
+    return { ok: false, error: 'ไม่รู้จัก task: ' + r.task };
+  } catch (e) {
+    Logger.log('osAssist error: ' + e);
+    return { ok: false, error: e.message || String(e) };
+  }
+}
+
+// ตั้งเป็น Time-driven trigger รายวัน → Morning Brief ทำงานบน Google แม้ laptop ปิด
+function osDailyBrief() {
+  const res = osAssist({ task: 'brief' });
+  Logger.log('osDailyBrief ' + JSON.stringify(res));
+}
+
+// ── เลขา (Secretary): รับคำสั่งระดับ vision/mission → แตกงานให้แผนก → รวมผลกลับ ──
+//  ขั้นตอนแยกเป็น 3 request (plan → run ทีละแผนก → merge) กันเกินเวลา 6 นาทีของ Apps Script
+//  record: directive (คำสั่ง, result = รายงานรวม) / dtask (งานของแผนก, type = id ของ directive, result = ผลงานแผนก)
+
+const OS_DEPTS = {
+  pmo:      'PMO — Project Manager อาวุโส: แผนงาน, milestone, RAID, status report, stakeholder, งบ/ชั่วโมง',
+  func:     'Functional ERP/WMS Consultant (Infor CSIE / WMS): process, fit-gap, config, UAT, data migration',
+  tech:     'Technical Consultant: integration (ION/BOD/API), extension (IDO/Mongoose), data, report, environment',
+  train:    'Training & Docs: แผนอบรม, คู่มือ, เอกสารส่งมอบ, template, document control',
+  presales: 'Pre-sales / Solution Consultant: opportunity, estimation, proposal/SOW, assumption, demo',
+  career:   'Career & Growth Coach: ทักษะ, cert, ผลงาน, profile, content/ebook',
+  personal: 'Personal Assistant: ปฏิทินส่วนตัว, ครอบครัว, บิล, ค่าใช้จ่าย, การเดินทาง',
+};
+
+function _osById(id) { return getOfficeRows('os').filter(x => x.id === String(id))[0]; }
+
+function _osDirective(r, RULE) {
+  if (r.task === 'plan') {
+    const d = _osById(r.id);
+    if (!d || d.kind !== 'directive') return { ok: false, error: 'ไม่พบคำสั่ง' };
+    const depts = Object.keys(OS_DEPTS).map(k => k + ': ' + OS_DEPTS[k]).join('\n');
+    const js = _parseJsonLoose(_osAsk('คุณคือเลขา (Chief of Staff) ของผู้บริหาร รับคำสั่งระดับ ' + (d.type || 'mission') + ' แล้วแตกเป็นงานให้แผนกที่เกี่ยวข้องเท่านั้น 1-6 งาน '
+      + 'แต่ละงานต้องชัดว่าแผนกต้องส่งผลอะไรกลับมา ตอบเป็น JSON เท่านั้น {"summary":"เข้าใจคำสั่งว่าอย่างไร 1-2 ประโยค","tasks":[{"room":"","title":"","instruction":""}]} '
+      + 'room ใช้ได้เฉพาะ: ' + Object.keys(OS_DEPTS).join(', ') + '\nแผนก:\n' + depts + '\n' + RULE,
+      'คำสั่ง: ' + d.title + '\n' + (d.detail || '') + (d.project ? '\nโปรเจกต์: ' + d.project : '') + '\n\nงานที่เปิดอยู่ตอนนี้:\n' + (_osCompact(_osOpen()) || '-')));
+    const tasks = js && Array.isArray(js.tasks) ? js.tasks.filter(t => t && t.title && OS_DEPTS[t.room]).slice(0, 6) : [];
+    if (!tasks.length) return { ok: false, error: 'เลขาแตกงานไม่สำเร็จ ลองใหม่อีกครั้ง' };
+    getOfficeRows('os').filter(x => x.kind === 'dtask' && x.type === d.id).forEach(x => deleteById('os', x.id));
+    const b = saveOsBatch(tasks.map(t => ({ kind: 'dtask', room: t.room, project: d.project, type: d.id, title: t.title,
+      detail: t.instruction, owner: OS_DEPTS[t.room].split(':')[0], status: 'todo', source: r.source || 'gemini' })));
+    d.status = 'working'; d.result = 'แผนของเลขา: ' + (js.summary || ''); d.source = r.source || 'gemini';
+    saveOsRecord(d);
+    return { ok: b.ok, summary: js.summary || '', ids: b.results.map(x => x.id) };
+  }
+  if (r.task === 'run') {
+    const t = _osById(r.id);
+    if (!t || t.kind !== 'dtask') return { ok: false, error: 'ไม่พบงานแผนก' };
+    const d = _osById(t.type) || {};
+    const ctx = getOfficeRows('os').filter(x => (t.project && x.project === t.project) || x.room === t.room)
+      .filter(x => OS_CLOSED.indexOf(x.status) < 0 && ['dtask','directive','brief'].indexOf(x.kind) < 0);
+    const out = _osAsk('คุณคือ ' + OS_DEPTS[t.room] + ' ทำงานที่เลขามอบหมายให้เสร็จในคำตอบนี้ ส่งผลงานจริง (ร่าง แผน รายการ ข้อเสนอ) ไม่ใช่แค่บอกว่าจะทำ '
+      + 'ปิดท้ายด้วย "สิ่งที่ต้องให้ผู้บริหารตัดสินใจ" ถ้ามี ' + RULE,
+      'คำสั่งผู้บริหาร: ' + (d.title || '') + '\n' + (d.detail || '') + '\n\nงานของคุณ: ' + t.title + '\n' + (t.detail || '')
+      + '\n\nข้อมูลที่เกี่ยวข้องในระบบ:\n' + (_osCompact(ctx) || '-'));
+    t.result = out; t.status = 'done'; t.source = r.source || 'gemini';
+    return saveOsRecord(t);
+  }
+  // merge
+  const d = _osById(r.id);
+  if (!d || d.kind !== 'directive') return { ok: false, error: 'ไม่พบคำสั่ง' };
+  const parts = getOfficeRows('os').filter(x => x.kind === 'dtask' && x.type === d.id);
+  if (!parts.length) return { ok: false, error: 'ยังไม่มีงานแผนก' };
+  const out = _osAsk('คุณคือเลขา (Chief of Staff) รวมผลงานจากทุกแผนกเป็นรายงานเดียวถึงผู้บริหาร: 1) สรุปผู้บริหาร 3-5 บรรทัด 2) ผลจากแต่ละแผนก (สั้น) '
+    + '3) จุดที่แผนกขัดกันหรือยังขาด 4) สิ่งที่ต้องตัดสินใจ 5) ขั้นต่อไปพร้อมผู้รับผิดชอบ ' + RULE,
+    'คำสั่ง: ' + d.title + '\n' + (d.detail || '') + '\n\n' + parts.map(p => '### ' + p.owner + ' — ' + p.title + ' [' + p.status + ']\n' + (p.result || '(ยังไม่มีผล)')).join('\n\n'));
+  d.result = out; d.status = 'done'; d.source = r.source || 'gemini';
+  return saveOsRecord(d);
 }

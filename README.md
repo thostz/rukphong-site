@@ -15,3 +15,9 @@ LINE ──► Cloudflare Worker (cloudflare-worker/worker.js) ──► Google 
 - **URL ของ Apps Script:** ตั้งใน `docs/config.js` (`GS_URL`)
 - **LINE:** Webhook URL ชี้ไปที่ Cloudflare Worker (ตั้ง `GS_URL` ใน Worker) หรือชี้ตรงไป Apps Script
 - **เมนู LINE (ไม่บังคับ):** `python setup_rich_menu.py` (ดู `.env.example`)
+
+## Mega Project (`docs/os.html` + `local/`)
+ระบบบริหารงานส่วนตัว PM/Consultant ต่อยอด Consultant Office: Lobby (Morning Brief, สั่งงานเลขา), Approval Queue, PMO รายโปรเจกต์ และห้อง Functional / Technical / Training & Docs / Pre-sales / Career / Personal
+- ข้อมูล: ชีต `OS-ข้อมูล` ผ่าน action `osrecords`, `saveOsRecord`, `saveOsBatch`, `deleteOsRecord`, `osAssist` ใน `Code.gs`
+- Script Property ใหม่: `OS_TOKEN` (แนะนำ) ; Trigger ใหม่ (ไม่บังคับ): `osDailyBrief` รายวัน
+- งานที่ต้องใช้ Claude (อ่าน Outlook/Teams ผ่าน Chrome, เลขาแจกงานแผนก) รันบนเครื่องด้วย Claude Code: ดู [`local/README.md`](local/README.md)
