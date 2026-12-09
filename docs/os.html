@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light dark">
+<title>Mega Project — Rukphong</title>
+<script src="config.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Mega Project — ระบบบริหารงานส่วนตัว PM/Consultant ต่อยอด Consultant Office
+   ข้อมูลอยู่ในชีต OS-ข้อมูล ผ่าน Apps Script (config.js → gsGet / gsPost)
+   งานที่ต้องใช้ Claude รันบนเครื่องด้วย Claude Code (โฟลเดอร์ local/) ; ถ้าไม่ได้เปิด ใช้ปุ่ม "AI สำรอง" (Gemini) หรือกรอกเอง */
+*{box-sizing:border-box;min-width:0}
+body{margin:0;font:15px/1.55 'Inter','Noto Sans Thai',system-ui,sans-serif;overflow-x:clip}
+[hidden]{display:none!important}
+.wrap{max-width:1180px;margin:0 auto;padding:18px max(3vw,14px) 64px}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
+.top h1{margin:0;font-size:1.5rem}
+.top .sp{flex:1}
+#q{width:min(320px,100%);min-height:40px}
+.status{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;padding:3px 10px;border-radius:99px;background:var(--surface-3);color:var(--muted);white-space:nowrap}
+.pill.ok{background:var(--success-soft);color:var(--success)}.pill.warn{background:var(--warning-soft);color:var(--warning-ink)}.pill.bad{background:var(--danger-soft);color:var(--danger)}
+.banner{margin:12px 0 0;padding:10px 14px;border-radius:10px;background:var(--warning-soft);color:var(--warning-ink);font-size:14px}
+nav.rooms{display:flex;gap:6px;overflow-x:auto;margin:16px 0 18px;padding-bottom:4px;scrollbar-width:thin}
+nav.rooms a{flex:none;display:flex;align-items:center;gap:7px;min-height:40px;padding:0 14px;border-radius:99px;border:1px solid var(--border-strong);color:var(--text);text-decoration:none;font-weight:600;font-size:14px;background:var(--surface)}
+nav.rooms a i{width:10px;height:10px;border-radius:50%;background:var(--c)}
+nav.rooms a[aria-current=page]{background:var(--c);color:#141b2e;border-color:transparent}
+nav.rooms a b{font-size:12px;background:var(--danger);color:#fff;border-radius:99px;padding:0 6px}
+.rhead{display:flex;flex-wrap:wrap;align-items:end;gap:8px 16px;margin:0 0 14px;padding:14px 16px;border-radius:14px;background:color-mix(in srgb,var(--c) 30%,var(--surface))}
+.rhead h2{margin:0;font-size:1.35rem}
+.rhead p{margin:0;color:var(--muted);font-size:14px}
+.rhead .sp{flex:1}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+@media(max-width:860px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.box,.mod{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:14px 16px;margin-bottom:16px}
+.box h3,.mod h3{margin:0;font-size:1.02rem}
+.mh{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-bottom:10px}
+.mh .sp{flex:1}
+.mh small{color:var(--subtle);font-size:12.5px}
+.lv{font-size:11.5px;font-weight:700;padding:1px 8px;border-radius:99px;white-space:nowrap;border:1.5px solid}
+.lv.A{background:var(--text);color:var(--surface);border-color:var(--text)}
+.lv.P{color:var(--danger);border-color:var(--danger)}
+.lv.H{color:var(--muted);border-color:var(--muted);border-style:dashed}
+.chk{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);font-weight:500}
+.chk input{min-height:0;width:16px;height:16px}
+.list{display:grid;gap:8px}
+.rec{border:1px solid var(--border);border-radius:10px;padding:10px 12px;background:var(--surface-2)}
+.rec.late{border-color:var(--danger);background:var(--danger-soft)}
+.rec.closed{opacity:.62}
+.rt{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px}
+.rt b{font-weight:600}
+.meta{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12.5px;color:var(--muted);margin-top:3px}
+.meta .due{white-space:nowrap}
+.rec.late .due{color:var(--danger);font-weight:700}
+.txt{white-space:pre-wrap;font-size:14px;margin-top:6px;overflow-wrap:anywhere}
+details summary{cursor:pointer;font-size:13px;color:var(--accent-ink);margin-top:6px}
+.ra{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center}
+.ra select{min-height:34px;padding:4px 8px;font-size:13px}
+.empty{font-size:14px;color:var(--subtle);padding:6px 0}
+textarea{width:100%}
+.frm{display:grid;gap:10px}
+.frm .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+.frm label{display:grid;gap:4px}
+.acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:16px}
+.kpi{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:10px 14px}
+.kpi b{display:block;font-size:1.6rem;font-weight:800;line-height:1.1}
+.kpi span{font-size:12.5px;color:var(--muted)}
+.kpi.hot b{color:var(--danger)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{min-height:36px;padding:0 12px;border-radius:99px;border:1px solid var(--border-strong);background:var(--surface);color:var(--text);font:inherit;font-size:13.5px;cursor:pointer}
+.chips button[aria-pressed=true]{background:var(--text);color:var(--surface);border-color:var(--text)}
+.burn{height:10px;border-radius:5px;background:var(--surface-3);overflow:hidden;margin:6px 0}
+.burn i{display:block;height:100%;background:var(--accent)}
+.burn.over i{background:var(--danger)}
+.dept{border-left:4px solid var(--c);padding:6px 10px;margin-top:8px;background:var(--surface);border-radius:0 8px 8px 0}
+.prog{font-size:13.5px;color:var(--accent-ink);margin-top:6px}
+dialog{border:0;border-radius:16px;padding:0;width:min(560px,94vw);background:var(--surface);color:var(--text);box-shadow:var(--shadow-lg)}
+dialog::backdrop{background:#0008}
+dialog form{padding:18px}
+dialog h3{margin:0 0 12px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--text);color:var(--surface);padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;z-index:9}
+.toast.show{opacity:1}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<link rel="stylesheet" href="theme.css">
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <h1>Mega Project</h1>
+    <span class="sp"></span>
+    <input id="q" type="search" placeholder="ค้นทุกห้อง: หัวข้อ, โปรเจกต์, คน…" aria-label="ค้นหา">
+  </div>
+  <div class="status" id="status"><span class="pill">กำลังโหลด…</span></div>
+  <div class="banner" id="banner" hidden></div>
+  <nav class="rooms" id="nav" aria-label="ห้อง"></nav>
+  <main id="view"><p class="empty">กำลังโหลดข้อมูล…</p></main>
+</div>
+
+<dialog id="dlg"><form id="dform" method="dialog"></form></dialog>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+// ── ห้องและ module (ตรงกับแผนผัง function v0.1) ─────────────────────
+const store={get(k,d){try{const v=localStorage.getItem('os.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('os.'+k,JSON.stringify(v))}catch(e){}}};
+const ROOMS=[
+ {id:'lobby',name:'Lobby',th:'Morning Brief · สั่งงานเลขา · Capture',c:'#ffd84d'},
+ {id:'approvals',name:'Approval Queue',th:'ทุกอย่างที่ออกไปถึงคนอื่นต้องผ่านที่นี่',c:'#ff8a7a'},
+ {id:'pmo',name:'PMO',th:'Project Delivery รายโปรเจกต์',c:'#7cc4ff'},
+ {id:'func',name:'Functional ERP/WMS',th:'ออกแบบและทดสอบระบบ',c:'#7fdca4'},
+ {id:'tech',name:'Technical',th:'Integration และ Extension',c:'#b9a6ff'},
+ {id:'train',name:'Training & Docs',th:'อบรมและเอกสาร',c:'#ffab7a'},
+ {id:'presales',name:'Pre-sales',th:'Proposal และ Estimation',c:'#ff94bf'},
+ {id:'career',name:'Career & Growth',th:'พัฒนาตัวเองและผลงาน',c:'#c3e36b'},
+ {id:'personal',name:'Personal',th:'ชีวิตส่วนตัว',c:'#d9c7ae'}];
+// รายชื่อโปรเจกต์มาจาก record ชนิด project เท่านั้น (Claude บนเครื่องสร้างจากโฟลเดอร์ Sandbox ด้วย /sync-projects)
+// ไม่ใส่ชื่อลูกค้าไว้ในโค้ด เพราะ repo / GitHub Pages เป็น public
+const tok=()=>store.get('token','');
+const osGet=()=>gsGet('osrecords',{token:tok()});
+const osPost=(action,rec)=>gsPost(action,Object.assign({},rec,{token:tok()}));
+const M=(room,name,lv,f,st,o)=>Object.assign({room,name,lv,f,st},o||{});
+const MODS={
+ inbox:M('lobby','Inbox Triage','A',['type','project','owner','detail'],['open','done'],{types:['ต้องตอบ','รอคนอื่น','FYI'],by:'/inbox-triage',lab:{owner:'จาก'}}),
+ capture:M('lobby','Quick Capture','A',['detail'],['open','done'],{by:'/process-captures'}),
+ raid:M('pmo','RAID Log','A',['type','priority','owner','due','detail'],['open','closed'],{types:['Risk','Action','Issue','Decision'],by:'/inbox-triage',pri:1}),
+ milestone:M('pmo','Milestones','A',['due','owner','detail'],['planned','at-risk','done']),
+ followup:M('pmo','Follow-up Tracker','P',['owner','due','detail'],['open','done'],{by:'/follow-ups',ai:'followup'}),
+ meeting:M('pmo','Meeting Pack','P',['due','detail','result'],['planned','held','done'],{by:'/meeting-pack',lab:{due:'วันประชุม',detail:'Agenda / โน้ต',result:'MoM'}}),
+ cr:M('pmo','Change Request','P',['priority','owner','detail'],['draft','submitted','approved','rejected'],{lab:{priority:'Impact (man-day)',owner:'ผู้ขอ'}}),
+ stakeholder:M('pmo','Stakeholder / RACI','P',['type','owner','detail'],['active','inactive'],{types:['R','A','C','I'],lab:{title:'ชื่อ',owner:'บทบาท / หน่วยงาน'}}),
+ golive:M('pmo','Go-live Readiness','A',['owner','due','detail'],['open','done'],{lab:{title:'Checklist item'}}),
+ fitgap:M('func','Fit-Gap Log','P',['type','project','detail'],['open','agreed'],{types:['Fit','Gap','Workaround']}),
+ config:M('func','Config Book','P',['type','project','detail'],['draft','final'],{lab:{type:'Module'}}),
+ uat:M('func','UAT Scripts','P',['type','project','owner','detail'],['draft','ready','passed','failed'],{lab:{type:'Process'}}),
+ defect:M('func','Defect Tracker','A',['project','priority','owner','due','detail'],['open','fixing','retest','closed'],{pri:1}),
+ case:M('func','Support Cases','A',['type','project','due','detail'],['open','waiting','closed'],{lab:{type:'Case no.',due:'ทวงครั้งถัดไป'}}),
+ migration:M('func','Data Migration','A',['type','project','due','detail'],['template','load-1','load-2','validated'],{lab:{type:'Object'}}),
+ solution:M('func','Solution Library','A',['type','project','detail'],['active'],{lab:{type:'Module'}}),
+ interface:M('tech','Interface Register','A',['type','project','owner','detail'],['design','build','test','live'],{lab:{type:'ION / BOD / API'}}),
+ extension:M('tech','Extension Tracker','A',['type','project','owner','detail'],['dev','test','deploy','done'],{lab:{type:'IDO / Mongoose'}}),
+ env:M('tech','Environment & Access','A',['type','project','owner','detail'],['active','revoked'],{lab:{type:'Env',owner:'ใครมีสิทธิ์',detail:'URL / หมายเหตุ (ห้ามใส่รหัสผ่าน)'}}),
+ techspec:M('tech','Tech Spec Draft','P',['project','detail'],['draft','review','approved']),
+ report:M('tech','Report Requests','A',['project','owner','due','detail'],['open','building','done']),
+ training:M('train','Training Plan','P',['project','due','owner','detail'],['planned','done'],{lab:{owner:'ผู้เรียน'}}),
+ material:M('train','Material Builder','P',['type','project','detail'],['draft','ready'],{lab:{type:'Manual / Slide'}}),
+ evaluation:M('train','Evaluation','P',['project','priority','detail'],['collected','sent'],{lab:{priority:'คะแนนเฉลี่ย'}}),
+ doccontrol:M('train','Document Control','A',['type','project','owner','detail'],['draft','review','signed-off'],{lab:{type:'Version'}}),
+ template:M('train','Template Library','A',['type','detail'],['active'],{lab:{type:'ชนิดเอกสาร'}}),
+ opp:M('presales','Opportunity Intake','A',['owner','due','detail'],['new','qualifying','proposal','won','lost'],{lab:{owner:'ลูกค้า',due:'กำหนดยื่น'}}),
+ estimate:M('presales','Estimation Engine','P',['project','priority','detail'],['draft','final'],{lab:{project:'Opportunity',priority:'Effort (man-day)'}}),
+ proposal:M('presales','Proposal / SOW Draft','P',['project','due','detail'],['draft','review','sent'],{lab:{project:'Opportunity'}}),
+ assumption:M('presales','Assumptions & Exclusions','P',['type','project','detail'],['open','agreed'],{types:['Assumption','Exclusion'],lab:{project:'Opportunity'}}),
+ demo:M('presales','Demo Script','P',['project','due','detail'],['draft','ready','done'],{lab:{project:'Opportunity'}}),
+ bid:M('presales','Bid Decision','H',['type','project','detail'],['open','closed'],{types:['Go','No-go','รอข้อมูล'],lab:{project:'Opportunity'}}),
+ achievement:M('career','Achievement Log','A',['project','due','detail'],['active'],{by:'/weekly-review',lab:{due:'วันที่'}}),
+ cert:M('career','Skill & Cert Tracker','A',['due','detail'],['planned','studying','passed','expired'],{lab:{due:'สอบ / หมดอายุ'}}),
+ learning:M('career','Learning Plan','P',['type','due','detail'],['todo','doing','done'],{lab:{type:'หนังสือ / คอร์ส'}}),
+ profile:M('career','Profile Sync','P',['detail'],['draft','done'],{lab:{detail:'สิ่งที่จะอัปเดตใน profile'}}),
+ content:M('career','Content Pipeline','P',['type','due','detail'],['idea','draft','scheduled','published'],{types:['ebook','บทความ','post']}),
+ event:M('personal','Family & Events','A',['due','detail'],['upcoming','done'],{lab:{due:'วันที่'}}),
+ bill:M('personal','Bills & Reminders','A',['due','priority','detail'],['unpaid','paid'],{lab:{priority:'จำนวนเงิน',due:'ครบกำหนด'}}),
+ expense:M('personal','Expense Claim','P',['project','priority','due','detail'],['draft','submitted','reimbursed'],{lab:{priority:'จำนวนเงิน',due:'วันที่ใบเสร็จ'}}),
+ ptask:M('personal','Personal Tasks','A',['due','detail'],['todo','done']),
+ trip:M('personal','Travel Planner','P',['owner','due','detail'],['planning','booked','done'],{lab:{owner:'ปลายทาง',due:'วันเดินทาง'}}),
+};
+const LV={A:'อัตโนมัติ',P:'รออนุมัติ',H:'คนตัดสิน'};
+const LAB={title:'หัวข้อ',type:'ประเภท',project:'โปรเจกต์',owner:'ผู้รับผิดชอบ',due:'กำหนด',priority:'Priority',status:'สถานะ',detail:'รายละเอียด',result:'ผลลัพธ์'};
+const CLOSED=new Set(['done','closed','paid','passed','won','lost','live','signed-off','reimbursed','validated','sent','published','final','approved','rejected','revoked','inactive','agreed','expired']);
+const APPROVAL_TYPES={email:'อีเมล',psr:'PSR',mom:'MoM',timesheet:'Timesheet',doc:'เอกสาร',claim:'ใบเบิก'};
+const DEPT={pmo:'PMO',func:'Functional',tech:'Technical',train:'Training & Docs',presales:'Pre-sales',career:'Career',personal:'Personal'};
+
+// ── helpers ────────────────────────────────────────────────
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const today=()=>ymd(new Date());
+const plusDays=n=>{const d=new Date();d.setDate(d.getDate()+n);return ymd(d)};
+const room=id=>ROOMS.find(r=>r.id===id);
+const isOpen=r=>!CLOSED.has(r.status);
+const isLate=r=>r.due&&isOpen(r)&&String(r.due).slice(0,10)<today();
+function toast(t){const el=$('toast');el.textContent=t;el.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('show'),3500)}
+
+const S={recs:[],tasks:[],logs:[],api:'loading',room:'lobby',project:store.get('project',''),filterProj:'',showClosed:{},apprTab:'pending',busy:{},q:''};
+
+// ── data ───────────────────────────────────────────────────
+async function loadAll(){
+  const [a,b,c]=await Promise.all([osGet(),gsGet('officetasks'),gsGet('officelogs')]);
+  if(a&&a.ok&&Array.isArray(a.data)){S.recs=a.data;S.api='ok'}
+  else if(a&&a.ok){S.api='old'}else if(a&&/unauthorized/.test(a.error||'')){S.api='auth'}else{S.api='down'}
+  S.tasks=(b&&Array.isArray(b.data))?b.data:[];S.logs=(c&&Array.isArray(c.data))?c.data:[];
+  render();
+}
+async function save(rec){
+  const newProj=rec.kind==='__project';
+  if(newProj)rec=Object.assign({},rec,{kind:'project',project:rec.title});
+  if(S.api!=='ok'){toast('ยังบันทึกไม่ได้: Apps Script ยังไม่ได้ deploy เวอร์ชันใหม่');return null}
+  const r=await osPost('saveOsRecord',rec);
+  if(!r||!r.ok){toast('บันทึกไม่สำเร็จ'+(r&&r.error?': '+r.error:''));return null}
+  const now=new Date(),stamp=ymd(now)+' '+pad(now.getHours())+':'+pad(now.getMinutes());
+  const i=S.recs.findIndex(x=>x.id===r.id);const full=Object.assign({},i>=0?S.recs[i]:{created:stamp,source:'web'},rec,{id:r.id,updated:stamp});
+  if(i>=0)S.recs[i]=full;else S.recs.push(full);
+  if(newProj){S.project=full.title;store.set('project',S.project)}
+  return full;
+}
+async function del(id){const r=await osPost('deleteOsRecord',{id});if(!r||!r.ok){toast('ลบไม่สำเร็จ');return}S.recs=S.recs.filter(x=>x.id!==id);render()}
+async function assist(task,extra,label){
+  if(S.api!=='ok'){toast('AI สำรองใช้ไม่ได้จนกว่าจะ deploy Apps Script เวอร์ชันใหม่');return null}
+  S.busy[task]=label||'กำลังทำ…';render();
+  const r=await osPost('osAssist',Object.assign({task},extra||{}));
+  delete S.busy[task];
+  if(!r||!r.ok){toast('AI สำรอง: '+((r&&r.error)||'ไม่สำเร็จ'));render();return null}
+  const a=await osGet();if(a&&a.ok&&Array.isArray(a.data))S.recs=a.data;
+  render();return r;
+}
+const projects=()=>{const s=new Set();S.recs.forEach(r=>{if(r.kind==='project')s.add(r.title)});return [...s]};
+const ofKind=(k,proj)=>S.recs.filter(r=>r.kind===k&&(!proj||r.project===proj));
+
+// ── status strip ──────────────────────────────────────────
+function lastClaude(){let t='';S.recs.forEach(r=>{if(r.source==='claude'&&r.updated>t)t=r.updated});return t}
+function renderStatus(){
+  const t=lastClaude();let cl;
+  if(!t)cl='<span class="pill warn">Claude บนเครื่อง: ยังไม่เคยทำงาน ใช้ AI สำรอง/กรอกเองได้</span>';
+  else{const h=(Date.now()-new Date(t.replace(' ','T')).getTime())/36e5;
+    cl=h>24?`<span class="pill warn">Claude บนเครื่องเงียบ ${Math.floor(h)} ชม. (ล่าสุด ${esc(t)}) ใช้ AI สำรองแทนได้</span>`:`<span class="pill ok">Claude บนเครื่องทำงานล่าสุด ${esc(t)}</span>`}
+  const api=S.api==='ok'?'<span class="pill ok">ฐานข้อมูลพร้อม</span>':S.api==='auth'?'<span class="pill bad">ต้องใส่ OS token</span>':S.api==='old'?'<span class="pill bad">Apps Script เวอร์ชันเก่า</span>':S.api==='down'?'<span class="pill bad">ต่อ Apps Script ไม่ได้</span>':'<span class="pill">กำลังโหลด…</span>';
+  $('status').innerHTML=api+cl+`<span class="pill">${S.recs.length} รายการ</span>`;
+  const b=$('banner');
+  if(S.api==='old'){b.hidden=false;b.textContent='Apps Script ยังเป็นเวอร์ชันเก่า: เปิด Apps Script → วางโค้ด google-apps-script/Code.gs ล่าสุด → Deploy → Manage deployments → Edit → New version (URL เดิม) แล้วรีเฟรชหน้านี้'}
+  else if(S.api==='down'){b.hidden=false;b.textContent='ต่อ Apps Script ไม่ได้ ตรวจ GS_URL ใน docs/config.js หรืออินเทอร์เน็ต'}
+  else if(S.api==='auth'){b.hidden=false;b.innerHTML='ต้องใส่ OS token (ค่าเดียวกับ OS_TOKEN ใน Script Properties) ครั้งเดียว ระบบจำไว้ในเครื่องนี้<form id="tokform" class="acts" style="margin-top:8px"><input id="tokin" type="password" autocomplete="off" aria-label="OS token" style="flex:1"><button class="btn btn-primary" type="submit">ใช้ token นี้</button></form>'}
+  else b.hidden=true;
+}
+function renderNav(){
+  const pend=S.recs.filter(r=>r.kind==='approval'&&r.status==='pending').length;
+  $('nav').innerHTML=ROOMS.map(r=>`<a href="#${r.id}" style="--c:${r.c}"${S.room===r.id&&!S.q?' aria-current="page"':''}><i></i>${esc(r.name)}${r.id==='approvals'&&pend?`<b>${pend}</b>`:''}</a>`).join('');
+}
+
+// ── record card + module ──────────────────────────────────
+function recCard(r,m){
+  const late=isLate(r),meta=[];
+  if(r.type&&m.f.includes('type'))meta.push(esc(r.type));
+  if(r.project&&m.f.includes('project'))meta.push(esc(r.project));
+  if(r.owner)meta.push(esc((m.lab&&m.lab.owner)||'ผู้รับผิดชอบ')+': '+esc(r.owner));
+  if(r.priority)meta.push(esc((m.lab&&m.lab.priority)||'Priority')+': '+esc(r.priority));
+  if(r.due)meta.push(`<span class="due">${esc((m.lab&&m.lab.due)||'กำหนด')} ${esc(String(r.due).slice(0,10))}${late?' (เกิน)':''}</span>`);
+  if(r.source&&r.source!=='web')meta.push('โดย '+esc(r.source==='claude'?'Claude':r.source==='gemini'?'AI สำรอง':r.source));
+  const long=(r.detail||'').length>220;
+  const det=r.detail?(long?`<details><summary>${esc((m.lab&&m.lab.detail)||'รายละเอียด')}</summary><div class="txt">${esc(r.detail)}</div></details>`:`<div class="txt">${esc(r.detail)}</div>`):'';
+  const res=r.result?`<details><summary>${esc((m.lab&&m.lab.result)||'ผลลัพธ์')}</summary><div class="txt">${esc(r.result)}</div></details>`:'';
+  const ai=m.ai==='followup'&&isOpen(r)?`<button type="button" class="btn btn-sm" data-aifu="${esc(r.id)}">ร่างเมลทวง (AI สำรอง)</button>`:'';
+  return `<article class="rec${late?' late':''}${isOpen(r)?'':' closed'}"><div class="rt"><b>${esc(r.title)}</b></div><div class="meta">${meta.join('<span>·</span>')}</div>${det}${res}
+   <div class="ra"><select data-st="${esc(r.id)}" aria-label="สถานะ">${[...new Set(m.st.concat(r.status?[r.status]:[]))].map(s=>`<option${s===r.status?' selected':''}>${esc(s)}</option>`).join('')}</select>
+   <button type="button" class="btn btn-sm" data-edit="${esc(r.id)}">แก้</button>${ai}<button type="button" class="btn btn-sm btn-danger" data-del="${esc(r.id)}">ลบ</button></div></article>`;
+}
+function modSection(k,proj){
+  const m=MODS[k];let rows=ofKind(k,proj);
+  const closedN=rows.filter(r=>!isOpen(r)).length;
+  if(!S.showClosed[k])rows=rows.filter(isOpen);
+  rows.sort((a,b)=>(isLate(b)-isLate(a))||String(a.due||'9999').localeCompare(String(b.due||'9999'))||String(b.updated).localeCompare(String(a.updated)));
+  return `<section class="mod" id="m-${k}"><div class="mh"><h3>${esc(m.name)}</h3><span class="lv ${m.lv}">${LV[m.lv]}</span>${m.by?`<small>Claude: ${esc(m.by)}</small>`:''}<span class="sp"></span>
+   ${closedN?`<label class="chk"><input type="checkbox" data-closed="${k}"${S.showClosed[k]?' checked':''}>ที่ปิดแล้ว ${closedN}</label>`:''}
+   <button type="button" class="btn btn-sm btn-primary" data-add="${k}">+ เพิ่ม</button></div>
+   <div class="list">${rows.length?rows.map(r=>recCard(r,m)).join(''):'<p class="empty">ยังไม่มีรายการ</p>'}</div></section>`;
+}
+const head=(r,extra)=>`<div class="rhead" style="--c:${r.c}"><div><h2>${esc(r.name)}</h2><p>${esc(r.th)}</p></div><span class="sp"></span>${extra||''}</div>`;
+
+// ── Lobby ─────────────────────────────────────────────────
+function viewLobby(){
+  const open=S.recs.filter(r=>isOpen(r)&&!['brief','directive','dtask','capture','approval'].includes(r.kind));
+  const t=today(),wk=plusDays(7);
+  const late=open.filter(r=>r.due&&String(r.due).slice(0,10)<=t);
+  const soon=open.filter(r=>r.due&&String(r.due).slice(0,10)>t&&String(r.due).slice(0,10)<=wk);
+  const reply=S.recs.filter(r=>r.kind==='inbox'&&isOpen(r)&&r.type==='ต้องตอบ');
+  const risks=S.recs.filter(r=>r.kind==='raid'&&isOpen(r)&&/high|สูง/i.test(r.priority||''));
+  const pend=S.recs.filter(r=>r.kind==='approval'&&r.status==='pending');
+  const otasks=S.tasks.filter(x=>x.status!=='done');
+  const briefs=S.recs.filter(r=>r.kind==='brief').sort((a,b)=>String(b.updated).localeCompare(String(a.updated)));
+  const line=r=>{const m=MODS[r.kind];return `<li><b>${esc(r.title)}</b> <span class="meta" style="display:inline">${esc(m?m.name:r.kind)}${r.project?' · '+esc(r.project):''}${r.due?' · '+esc(String(r.due).slice(0,10)):''}</span></li>`};
+  const pj=projects();
+  return head(room('lobby'),`<span class="pill">${esc(new Date().toLocaleDateString('th-TH',{weekday:'long',day:'numeric',month:'long',year:'numeric'}))}</span>`)+
+  `<div class="kpis"><div class="kpi hot"><b>${late.length}</b><span>เกินกำหนด / ครบวันนี้</span></div><div class="kpi"><b>${soon.length}</b><span>7 วันข้างหน้า</span></div>
+   <div class="kpi${pend.length?' hot':''}"><b>${pend.length}</b><span>รออนุมัติ</span></div><div class="kpi"><b>${reply.length}</b><span>เมลต้องตอบ</span></div>
+   <div class="kpi"><b>${risks.length}</b><span>Risk/Issue สูงที่เปิดอยู่</span></div><div class="kpi"><b>${otasks.length}</b><span>งาน agent ใน Office ค้าง</span></div></div>
+  <section class="box"><div class="mh"><h3>สั่งงานเลขา</h3><small>สั่งระดับ vision / mission แล้วเลขาแตกงานให้แผนก และรวมผลกลับมา</small></div>
+   <form class="frm" id="dirform"><div class="row"><label>ระดับ<select id="dlevel"><option>vision</option><option selected>mission</option><option>goal</option><option>task</option></select></label>
+    <label>โปรเจกต์ (ถ้ามี)<select id="dproj"><option value="">ไม่ระบุ</option>${pj.map(p=>`<option>${esc(p)}</option>`).join('')}</select></label></div>
+    <label>คำสั่ง<input id="dtitle" required maxlength="300" placeholder="เช่น โปรเจกต์ X ต้อง go-live ตามแผนโดยไม่มี Sev1 และทีมลูกค้าดูแลเองได้"></label>
+    <label>รายละเอียด / เงื่อนไข / สิ่งที่อยากได้กลับมา<textarea id="ddetail" rows="3"></textarea></label>
+    <div class="acts"><button class="btn btn-primary" type="submit" data-mode="local">ส่งให้เลขา (Claude บนเครื่อง)</button><button class="btn" type="submit" data-mode="now">ให้เลขาทำตอนนี้ (AI สำรอง)</button></div></form>
+   <div class="list" style="margin-top:12px">${dirList()}</div></section>
+  <div class="grid2"><section class="box"><div class="mh"><h3>Morning Brief</h3><span class="lv A">อัตโนมัติ</span><small>Claude: /morning-brief</small><span class="sp"></span>
+    <button type="button" class="btn btn-sm" data-aibrief="1"${S.busy.brief?' disabled':''}>${S.busy.brief?esc(S.busy.brief):'สร้างตอนนี้ (AI สำรอง)'}</button></div>
+    ${briefs[0]?`<div class="meta">${esc(briefs[0].title)} · ${esc(briefs[0].updated)} · โดย ${briefs[0].source==='claude'?'Claude':briefs[0].source==='gemini'?'AI สำรอง':esc(briefs[0].source)}</div><div class="txt">${esc(briefs[0].detail)}</div>`:'<p class="empty">ยังไม่มี brief: รัน /morning-brief บนเครื่อง หรือกด "สร้างตอนนี้"</p>'}
+    ${briefs.length>1?`<details><summary>brief ก่อนหน้า ${briefs.length-1} ฉบับ</summary>${briefs.slice(1,8).map(b=>`<div class="meta" style="margin-top:8px">${esc(b.title)}</div><div class="txt">${esc(b.detail)}</div>`).join('')}</details>`:''}</section>
+   <section class="box"><div class="mh"><h3>วันนี้ต้องดู</h3></div>
+    ${late.length?`<p class="meta">เกินกำหนด / ครบวันนี้</p><ul>${late.slice(0,12).map(line).join('')}</ul>`:''}
+    ${soon.length?`<p class="meta">7 วันข้างหน้า</p><ul>${soon.slice(0,12).map(line).join('')}</ul>`:''}
+    ${reply.length?`<p class="meta">เมลต้องตอบ</p><ul>${reply.slice(0,8).map(line).join('')}</ul>`:''}
+    ${risks.length?`<p class="meta">Risk / Issue สูง</p><ul>${risks.slice(0,8).map(line).join('')}</ul>`:''}
+    ${!late.length&&!soon.length&&!reply.length&&!risks.length?'<p class="empty">ไม่มีอะไรครบกำหนดใน 7 วัน</p>':''}</section></div>
+  <section class="box"><div class="mh"><h3>Quick Capture</h3><small>จดสั้นๆ หรือวางเนื้อเมล/แชท แล้วให้ AI แยกเป็นงานในห้องที่ถูก</small></div>
+   <form class="frm" id="capform"><textarea id="captext" rows="3" placeholder="เช่น ลูกค้าขอเลื่อน UAT เป็น 15 ธ.ค. / ต้องจ่ายค่าไฟก่อน 20 / วางเนื้ออีเมลทั้งฉบับได้"></textarea>
+    <div class="acts"><button class="btn btn-primary" type="submit" data-mode="cap">บันทึก (Claude แยกให้ทีหลัง)</button><button class="btn" type="submit" data-mode="ai"${S.busy.triage?' disabled':''}>${S.busy.triage?esc(S.busy.triage):'ให้ AI แยกงานตอนนี้ (AI สำรอง)'}</button></div></form></section>
+  ${modSection('inbox')}${modSection('capture')}`;
+}
+function dirList(){
+  const ds=S.recs.filter(r=>r.kind==='directive').sort((a,b)=>String(b.created).localeCompare(String(a.created)));
+  if(!ds.length)return '<p class="empty">ยังไม่มีคำสั่ง</p>';
+  const ST={new:'รอ Claude บนเครื่อง',working:'แผนกกำลังทำ',done:'รวมผลแล้ว'};
+  return ds.slice(0,10).map(d=>{
+    const parts=S.recs.filter(x=>x.kind==='dtask'&&x.type===d.id);
+    const busy=S.busy['dir:'+d.id];
+    return `<article class="rec"><div class="rt"><b>${esc(d.title)}</b><span class="pill">${esc(d.type||'')}</span><span class="pill${d.status==='done'?' ok':''}">${esc(ST[d.status]||d.status)}</span></div>
+     <div class="meta">${d.project?esc(d.project)+' · ':''}สั่งเมื่อ ${esc(d.created)}${parts.length?' · แผนกเสร็จ '+parts.filter(p=>p.status==='done').length+'/'+parts.length:''}</div>
+     ${d.detail?`<div class="txt">${esc(d.detail)}</div>`:''}
+     ${d.status==='done'&&d.result?`<details open><summary>รายงานรวมจากเลขา</summary><div class="txt">${esc(d.result)}</div></details>`:d.result?`<div class="meta">${esc(d.result)}</div>`:''}
+     ${parts.length?`<details${d.status==='done'?'':' open'}><summary>ผลงานรายแผนก (${parts.length})</summary>${parts.map(p=>`<div class="dept" style="--c:${(room(p.room)||{}).c||'#ccc'}"><b>${esc(DEPT[p.room]||p.room)}</b>: ${esc(p.title)} <span class="pill${p.status==='done'?' ok':''}">${esc(p.status)}</span>${p.detail?`<div class="meta">${esc(p.detail)}</div>`:''}${p.result?`<details><summary>ผลงาน</summary><div class="txt">${esc(p.result)}</div></details>`:''}</div>`).join('')}</details>`:''}
+     ${busy?`<div class="prog">${esc(busy)}</div>`:''}
+     <div class="ra">${d.status!=='done'?`<button type="button" class="btn btn-sm" data-dirrun="${esc(d.id)}"${busy?' disabled':''}>ทำต่อด้วย AI สำรอง</button>`:`<button type="button" class="btn btn-sm" data-dirmerge="${esc(d.id)}"${busy?' disabled':''}>รวมผลใหม่</button>`}
+     <button type="button" class="btn btn-sm btn-danger" data-deldir="${esc(d.id)}">ลบ</button></div></article>`}).join('');
+}
+async function runDirective(id){
+  const key='dir:'+id,set=t=>{S.busy[key]=t;render()};
+  try{
+    let d=S.recs.find(x=>x.id===id);if(!d)return;
+    let parts=S.recs.filter(x=>x.kind==='dtask'&&x.type===id);
+    if(!parts.length){set('เลขากำลังแตกงานให้แผนก…');const r=await osPost('osAssist',{task:'plan',id});if(!r||!r.ok)throw new Error((r&&r.error)||'แตกงานไม่สำเร็จ');await refresh();parts=S.recs.filter(x=>x.kind==='dtask'&&x.type===id)}
+    const todo=parts.filter(p=>p.status!=='done');
+    for(let i=0;i<todo.length;i++){set(`แผนก ${DEPT[todo[i].room]||todo[i].room} กำลังทำ (${i+1}/${todo.length})…`);const r=await osPost('osAssist',{task:'run',id:todo[i].id});if(!r||!r.ok)throw new Error((r&&r.error)||'แผนกทำงานไม่สำเร็จ');await refresh()}
+    set('เลขากำลังรวมผล…');const r=await osPost('osAssist',{task:'merge',id});if(!r||!r.ok)throw new Error((r&&r.error)||'รวมผลไม่สำเร็จ');
+    await refresh();toast('เลขารวมผลเสร็จแล้ว');
+  }catch(e){toast('เลขา: '+e.message)}
+  delete S.busy[key];render();
+}
+async function refresh(){const a=await osGet();if(a&&a.ok&&Array.isArray(a.data))S.recs=a.data}
+
+// ── Approval Queue ────────────────────────────────────────
+function viewApprovals(){
+  const all=S.recs.filter(r=>r.kind==='approval');
+  const tabs=[['pending','รออนุมัติ'],['approved','อนุมัติแล้ว (รอ Claude ทำต่อ)'],['done','ทำแล้ว'],['rejected','ไม่อนุมัติ'],['','ทั้งหมด']];
+  const rows=all.filter(r=>!S.apprTab||r.status===S.apprTab).sort((a,b)=>String(b.updated).localeCompare(String(a.updated)));
+  return head(room('approvals'))+`<p class="meta" style="margin:-4px 0 12px">อนุมัติแล้ว Claude บนเครื่องทำต่อด้วย /process-approved (ค่าเริ่มต้น: สร้างเป็น draft ใน Outlook ไม่กดส่งเอง) ถ้า Claude ไม่ได้เปิด กด "คัดลอก" แล้วส่งเองได้</p>
+  <div class="chips" id="atabs" style="margin-bottom:12px">${tabs.map(([k,t])=>`<button type="button" data-atab="${k}" aria-pressed="${S.apprTab===k}">${t} ${all.filter(r=>!k||r.status===k).length}</button>`).join('')}</div>
+  <div class="list">${rows.length?rows.map(r=>`<article class="rec"><div class="rt"><span class="pill">${esc(APPROVAL_TYPES[r.type]||r.type||'อื่นๆ')}</span><b>${esc(r.title)}</b><span class="pill${r.status==='pending'?' warn':r.status==='rejected'?' bad':' ok'}">${esc(r.status)}</span></div>
+   <div class="meta">${r.owner?'ถึง: '+esc(r.owner)+' · ':''}${r.project?esc(r.project)+' · ':''}${esc(r.updated)} · โดย ${r.source==='claude'?'Claude':r.source==='gemini'?'AI สำรอง':esc(r.source||'web')}</div>
+   <label class="frm" style="margin-top:8px">ถึง (อีเมล / ชื่อ)<input data-ato="${esc(r.id)}" value="${esc(r.owner)}"></label>
+   <textarea data-abody="${esc(r.id)}" rows="${Math.min(16,Math.max(5,String(r.detail||'').split('\n').length+1))}" aria-label="เนื้อหา" style="margin-top:8px">${esc(r.detail)}</textarea>
+   ${r.result?`<div class="meta">ผล: ${esc(r.result)}</div>`:''}
+   <div class="ra">${r.status==='pending'?`<button type="button" class="btn btn-sm btn-primary" data-appr="${esc(r.id)}">อนุมัติ</button><button type="button" class="btn btn-sm" data-rej="${esc(r.id)}">ไม่อนุมัติ</button>`:''}
+   <button type="button" class="btn btn-sm" data-asave="${esc(r.id)}">บันทึกที่แก้</button><button type="button" class="btn btn-sm" data-copy="${esc(r.id)}">คัดลอก</button>
+   ${r.status==='approved'?`<button type="button" class="btn btn-sm" data-adone="${esc(r.id)}">ส่งเองแล้ว</button>`:''}<button type="button" class="btn btn-sm btn-danger" data-del="${esc(r.id)}">ลบ</button></div></article>`).join(''):'<p class="empty">ไม่มีรายการ</p>'}</div>`;
+}
+
+// ── PMO รายโปรเจกต์ ───────────────────────────────────────
+function viewPmo(){
+  const pj=projects();
+  if(!pj.length)return head(room('pmo'),'<div class="chips"><button type="button" data-newproj="1">+ โปรเจกต์</button></div>')+'<p class="empty">ยังไม่มีโปรเจกต์: กด "+ โปรเจกต์" หรือรัน /sync-projects บนเครื่องเพื่อดึงจากโฟลเดอร์ Sandbox</p>';
+  if(!S.project||!pj.includes(S.project))S.project=pj[0];
+  const p=S.project,reg=S.recs.find(r=>r.kind==='project'&&r.title===p)||{kind:'project',room:'pmo',title:p,status:'active'};
+  const key=p.toLowerCase().split(' ')[0];
+  const used=S.logs.filter(l=>String(l.project||'').toLowerCase().includes(key)).reduce((s,l)=>s+(Number(l.hours)||0),0);
+  const budget=Number(reg.priority)||0,pct=budget?Math.min(100,used/budget*100):0;
+  const psr=S.recs.filter(r=>r.kind==='approval'&&r.type==='psr'&&r.project===p).sort((a,b)=>String(b.updated).localeCompare(String(a.updated)));
+  const cnt=k=>ofKind(k,p).filter(isOpen).length;
+  return head(room('pmo'),`<div class="chips" id="pchips">${pj.map(x=>`<button type="button" data-proj="${esc(x)}" aria-pressed="${x===p}">${esc(x)}</button>`).join('')}<button type="button" data-newproj="1">+ โปรเจกต์</button></div>`)+
+  `<div class="kpis"><div class="kpi hot"><b>${ofKind('raid',p).filter(r=>isOpen(r)&&/high|สูง/i.test(r.priority||'')).length}</b><span>Risk/Issue สูง</span></div><div class="kpi"><b>${cnt('followup')}</b><span>Follow-up ค้าง</span></div>
+   <div class="kpi"><b>${ofKind('milestone',p).filter(r=>r.status==='at-risk'||isLate(r)).length}</b><span>Milestone เสี่ยง/เลย</span></div><div class="kpi"><b>${cnt('cr')}</b><span>CR เปิดอยู่</span></div>
+   <div class="kpi"><b>${S.recs.filter(r=>r.kind==='approval'&&r.project===p&&r.status==='pending').length}</b><span>รออนุมัติ</span></div></div>
+  <div class="grid2"><section class="box"><div class="mh"><h3>Project Registry: ${esc(p)}</h3><span class="lv A">อัตโนมัติ</span><small>Claude: /sync-projects</small></div>
+    <form class="frm" id="regform"><div class="row"><label>Go-live<input id="rgo" type="date" value="${esc(String(reg.due||'').slice(0,10))}"></label><label>งบชั่วโมง<input id="rbud" type="number" min="0" step="1" value="${esc(reg.priority)}"></label><label>ผู้ติดต่อลูกค้า<input id="rown" value="${esc(reg.owner)}"></label></div>
+     <label>Scope / ทีม / หมายเหตุ<textarea id="rdet" rows="3">${esc(reg.detail)}</textarea></label><div class="acts"><button class="btn btn-primary" type="submit">บันทึก</button></div></form></section>
+   <section class="box"><div class="mh"><h3>Budget Burn</h3><span class="lv A">อัตโนมัติ</span><small>จาก Work Log ใน Office</small></div>
+    <p style="margin:0"><b>${used.toFixed(1)}</b> ชม. ที่ใช้${budget?` จาก ${budget} ชม. (${Math.round(used/budget*100)}%)`:' (ยังไม่ได้ตั้งงบ)'}</p>${budget?`<div class="burn${used>budget?' over':''}"><i style="width:${pct}%"></i></div>`:''}
+    <p class="meta">นับ log ที่ชื่อโปรเจกต์มีคำว่า "${esc(key)}"</p>
+    <div class="mh" style="margin-top:12px"><h3>Status Report / PSR</h3><span class="lv P">รออนุมัติ</span><small>Claude: /psr-draft</small></div>
+    <div class="acts"><button type="button" class="btn btn-sm" data-aipsr="1"${S.busy.psr?' disabled':''}>${S.busy.psr?esc(S.busy.psr):'ร่าง PSR ตอนนี้ (AI สำรอง)'}</button>${psr[0]?`<a href="#approvals">PSR ล่าสุด ${esc(psr[0].updated)} (${esc(psr[0].status)})</a>`:''}</div>
+    <div class="mh" style="margin-top:12px"><h3>MoM จากโน้ตประชุม</h3><span class="lv P">รออนุมัติ</span></div>
+    <form class="frm" id="momform"><textarea id="momtext" rows="3" placeholder="วางโน้ตหรือ transcript ประชุมของ ${esc(p)}"></textarea><div class="acts"><button class="btn btn-sm" type="submit"${S.busy.mom?' disabled':''}>${S.busy.mom?esc(S.busy.mom):'สรุป MoM + action items (AI สำรอง)'}</button></div></form></section></div>
+  ${['raid','milestone','followup','meeting','cr','stakeholder','golive'].map(k=>modSection(k,p)).join('')}`;
+}
+
+// ── ห้องอื่น ──────────────────────────────────────────────
+function viewRoom(id){
+  const r=room(id),ks=Object.keys(MODS).filter(k=>MODS[k].room===id);
+  const usesProj=ks.some(k=>MODS[k].f.includes('project'));
+  const pj=[...new Set(projects().concat(S.recs.filter(x=>ks.includes(x.kind)&&x.project).map(x=>x.project)))];
+  return head(r,usesProj?`<label class="chk">โปรเจกต์<select id="fproj" style="min-height:36px"><option value="">ทั้งหมด</option>${pj.map(p=>`<option${S.filterProj===p?' selected':''}>${esc(p)}</option>`).join('')}</select></label>`:'')+
+   ks.map(k=>modSection(k,MODS[k].f.includes('project')?S.filterProj:'')).join('');
+}
+function viewSearch(){
+  const q=S.q.toLowerCase();
+  const hits=S.recs.filter(r=>[r.title,r.detail,r.project,r.owner,r.type,r.result].join(' ').toLowerCase().includes(q)).slice(0,80);
+  return `<div class="rhead" style="--c:#d0d6e2"><div><h2>ค้นหา "${esc(S.q)}"</h2><p>${hits.length} รายการ</p></div></div><div class="list">${hits.map(r=>{const m=MODS[r.kind],rm=room(r.room)||room((m||{}).room)||{name:r.room};
+   return `<article class="rec"><div class="rt"><b>${esc(r.title)}</b><span class="pill">${esc(m?m.name:r.kind)}</span><span class="pill">${esc(rm.name)}</span><span class="pill">${esc(r.status)}</span></div><div class="meta">${esc(r.project)} ${r.due?'· '+esc(r.due):''} ${r.owner?'· '+esc(r.owner):''}</div>${r.detail?`<div class="txt">${esc(String(r.detail).slice(0,300))}</div>`:''}</article>`}).join('')||'<p class="empty">ไม่พบ</p>'}</div>`;
+}
+
+function render(){
+  renderStatus();renderNav();
+  const v=$('view');
+  if(S.api==='loading'){v.innerHTML='<p class="empty">กำลังโหลดข้อมูล…</p>';return}
+  if(S.q){v.innerHTML=viewSearch();return}
+  v.innerHTML=S.room==='lobby'?viewLobby():S.room==='approvals'?viewApprovals():S.room==='pmo'?viewPmo():viewRoom(S.room);
+}
+
+// ── form dialog ───────────────────────────────────────────
+function openForm(kind,rec){
+  const m=MODS[kind],r=rec||{kind,room:m.room,status:m.st[0],project:S.room==='pmo'?S.project:(S.filterProj||'')};
+  const L=f=>esc((m.lab&&m.lab[f])||LAB[f]);
+  const fld=f=>{
+    if(f==='type')return m.types?`<label>${L(f)}<select name="type">${['',...m.types].map(t=>`<option${t===r.type?' selected':''}>${esc(t)}</option>`).join('')}</select></label>`:`<label>${L(f)}<input name="type" value="${esc(r.type)}" maxlength="60"></label>`;
+    if(f==='project')return `<label>${L(f)}<input name="project" list="dl-proj" value="${esc(r.project)}" maxlength="200"></label>`;
+    if(f==='due')return `<label>${L(f)}<input name="due" type="date" value="${esc(String(r.due||'').slice(0,10))}"></label>`;
+    if(f==='priority')return m.pri?`<label>${L(f)}<select name="priority">${['','high','medium','low'].map(t=>`<option${t===r.priority?' selected':''}>${t}</option>`).join('')}</select></label>`:`<label>${L(f)}<input name="priority" value="${esc(r.priority)}" maxlength="20"></label>`;
+    if(f==='detail'||f==='result')return `<label>${L(f)}<textarea name="${f}" rows="4">${esc(r[f])}</textarea></label>`;
+    return `<label>${L(f)}<input name="${f}" value="${esc(r[f])}" maxlength="200"></label>`;
+  };
+  const shortF=m.f.filter(f=>!['detail','result'].includes(f)),longF=m.f.filter(f=>['detail','result'].includes(f));
+  $('dform').innerHTML=`<h3>${rec?'แก้':'เพิ่ม'}: ${esc(m.name)}</h3><div class="frm"><label>${L('title')}<input name="title" required maxlength="500" value="${esc(r.title)}"></label>
+   <div class="row">${shortF.map(fld).join('')}<label>สถานะ<select name="status">${[...new Set(m.st.concat(r.status?[r.status]:[]))].map(s=>`<option${s===r.status?' selected':''}>${esc(s)}</option>`).join('')}</select></label></div>
+   ${longF.map(fld).join('')}<datalist id="dl-proj">${projects().map(p=>`<option value="${esc(p)}">`).join('')}</datalist>
+   <div class="acts"><button class="btn btn-primary" value="ok">บันทึก</button><button class="btn" value="cancel" formnovalidate>ยกเลิก</button></div></div>`;
+  const dlg=$('dlg');dlg.returnValue='';
+  dlg.onclose=async()=>{if(dlg.returnValue!=='ok')return;const fd=new FormData($('dform'));const out=Object.assign({},r);fd.forEach((v,k)=>out[k]=String(v).trim());
+    if(!out.title)return;if(await save(out)){toast('บันทึกแล้ว');render()}};
+  dlg.showModal();
+}
+
+// ── events ────────────────────────────────────────────────
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('button,input[type=checkbox]');if(!b)return;const d=b.dataset;
+  if(d.add){openForm(d.add);return}
+  if(d.edit){const r=S.recs.find(x=>x.id===d.edit);if(r&&MODS[r.kind])openForm(r.kind,r);return}
+  if(d.del||d.deldir){if(!b.dataset.armed){b.dataset.armed='1';b.textContent='ยืนยันลบ?';setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent='ลบ'}},3000);return}
+    if(d.deldir)for(const p of S.recs.filter(x=>x.kind==='dtask'&&x.type===d.deldir))await osPost('deleteOsRecord',{id:p.id});
+    await del(d.del||d.deldir);return}
+  if(d.closed){S.showClosed[d.closed]=b.checked;render();return}
+  if(d.proj){S.project=d.proj;store.set('project',S.project);render();return}
+  if(d.newproj){openForm('__project');return}
+  if(d.atab!==undefined){S.apprTab=d.atab;render();return}
+  if(d.aibrief){const r=await assist('brief',{},'กำลังสรุป…');if(r)toast('สร้าง Morning Brief แล้ว');return}
+  if(d.aipsr){const r=await assist('psr',{project:S.project},'กำลังร่าง PSR…');if(r)toast('ร่าง PSR แล้ว อยู่ใน Approval Queue');return}
+  if(d.aifu){const r=await assist('followup',{id:d.aifu},'กำลังร่าง…');if(r)toast('ร่างเมลทวงแล้ว อยู่ใน Approval Queue');return}
+  if(d.dirrun){runDirective(d.dirrun);return}
+  if(d.dirmerge){S.busy['dir:'+d.dirmerge]='เลขากำลังรวมผล…';render();const r=await osPost('osAssist',{task:'merge',id:d.dirmerge});delete S.busy['dir:'+d.dirmerge];if(!r||!r.ok)toast('รวมผลไม่สำเร็จ');await refresh();render();return}
+  const ar=d.appr||d.rej||d.asave||d.adone;
+  if(ar){const r=S.recs.find(x=>x.id===ar);if(!r)return;const body=document.querySelector(`[data-abody="${CSS.escape(ar)}"]`),to=document.querySelector(`[data-ato="${CSS.escape(ar)}"]`);
+    const out=Object.assign({},r,{detail:body?body.value:r.detail,owner:to?to.value.trim():r.owner});
+    if(d.appr)out.status='approved';if(d.rej)out.status='rejected';if(d.adone){out.status='done';out.result='ส่งเองโดยผู้ใช้ '+today()}
+    if(await save(out)){toast(d.appr?'อนุมัติแล้ว':d.rej?'ไม่อนุมัติ':d.adone?'ปิดรายการแล้ว':'บันทึกแล้ว');render()}return}
+  if(d.copy){const t=document.querySelector(`[data-abody="${CSS.escape(d.copy)}"]`);try{await navigator.clipboard.writeText(t?t.value:'');toast('คัดลอกแล้ว')}catch(x){if(t){t.select();toast('เลือกข้อความแล้ว กด Ctrl+C')}}return}
+});
+document.addEventListener('change',async e=>{
+  const t=e.target;
+  if(t.dataset.st){const r=S.recs.find(x=>x.id===t.dataset.st);if(r&&await save(Object.assign({},r,{status:t.value}))){toast('อัปเดตสถานะแล้ว');render()}}
+  if(t.id==='fproj'){S.filterProj=t.value;render()}
+});
+document.addEventListener('submit',async e=>{
+  const f=e.target,mode=e.submitter&&e.submitter.dataset.mode;
+  if(f.id==='tokform'){e.preventDefault();store.set('token',$('tokin').value.trim());S.api='loading';render();loadAll();return}
+  if(f.id==='dirform'){e.preventDefault();const title=$('dtitle').value.trim();if(!title)return;
+    const rec=await save({kind:'directive',room:'lobby',type:$('dlevel').value,project:$('dproj').value,title,detail:$('ddetail').value.trim(),status:'new'});
+    if(!rec)return;f.reset();render();
+    if(mode==='now')runDirective(rec.id);else toast('ส่งให้เลขาแล้ว Claude บนเครื่องจะหยิบไปทำรอบถัดไป (/directive)');return}
+  if(f.id==='capform'){e.preventDefault();const text=$('captext').value.trim();if(!text)return;
+    if(mode==='ai'){const r=await assist('triage',{text,projects:projects().join(', ')},'AI กำลังแยกงาน…');if(r){$('captext').value='';toast(r.saved?`แยกได้ ${r.saved} รายการ`:'ไม่พบงานในข้อความ')}}
+    else if(await save({kind:'capture',room:'lobby',title:text.split('\n')[0].slice(0,120),detail:text,status:'open'})){$('captext').value='';toast('บันทึกแล้ว');render()}return}
+  if(f.id==='regform'){e.preventDefault();const reg=S.recs.find(r=>r.kind==='project'&&r.title===S.project)||{kind:'project',room:'pmo',title:S.project,status:'active'};
+    if(await save(Object.assign({},reg,{due:$('rgo').value,priority:$('rbud').value,owner:$('rown').value.trim(),detail:$('rdet').value.trim(),project:S.project}))){toast('บันทึกโปรเจกต์แล้ว');render()}return}
+  if(f.id==='momform'){e.preventDefault();const text=$('momtext').value.trim();if(!text)return;const r=await assist('mom',{project:S.project,text},'กำลังสรุป MoM…');if(r){toast(`ร่าง MoM แล้ว + action ${r.actions||0} รายการ`)}return}
+});
+MODS.__project=M('pmo','โปรเจกต์ใหม่','A',['due','priority','owner','detail'],['active','closed'],{lab:{title:'ชื่อโปรเจกต์',due:'Go-live',priority:'งบชั่วโมง',owner:'ผู้ติดต่อลูกค้า',detail:'Scope / ทีม'}});
+let qt;$('q').addEventListener('input',e=>{clearTimeout(qt);qt=setTimeout(()=>{S.q=e.target.value.trim();render()},200)});
+function route(){const h=location.hash.slice(1);S.room=room(h)?h:'lobby';if(S.q){S.q='';$('q').value=''}render();window.scrollTo(0,0)}
+window.addEventListener('hashchange',route);
+S.room=room(location.hash.slice(1))?location.hash.slice(1):'lobby';
+render();loadAll();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python os_api.py *)",
+      "Bash(python3 os_api.py *)",
+      "Bash(py os_api.py *)",
+      "mcp__claude-in-chrome"
+    ],
+    "deny": [
+      "Read(./.env)",
+      "Edit(../docs/**)",
+      "Edit(../google-apps-script/**)"
+    ]
+  }
+}
