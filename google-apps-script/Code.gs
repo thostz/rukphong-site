@@ -1002,8 +1002,33 @@ SH.os     = 'OS-ข้อมูล';
 HDR.os    = ['ID','ชนิด','ห้อง','โปรเจกต์','ประเภท','หัวข้อ','รายละเอียด','สถานะ','ผู้รับผิดชอบ','กำหนด','Priority','ที่มา','สร้างเมื่อ','อัปเดตล่าสุด','ผลลัพธ์'];
 FIELDS.os = ['id','kind','room','project','type','title','detail','status','owner','due','priority','source','created','updated','result'];
 
+// Sheets อาจแปลงข้อความวันที่ (เช่น 2026-12-10 03:49) เป็นค่า Date เอง และอ่านกลับในเขตเวลาของชีต
+// → อ่านแถวเอง แล้วแปลง Date กลับเป็นข้อความตามเขตเวลาของชีต (ได้ค่าเดิมที่เขียนไว้)
+function _osRows() {
+  const sh = officeSheet('os');
+  const data = sh.getDataRange().getValues();
+  if (data.length <= 1) return [];
+  const tz = sh.getParent().getSpreadsheetTimeZone() || 'Asia/Bangkok';
+  const txt = (v, f) => {
+    if (v instanceof Date) {
+      const dateOnly = f === 'due' || (v.getHours() === 0 && v.getMinutes() === 0 && f !== 'created' && f !== 'updated');
+      return Utilities.formatDate(v, tz, dateOnly ? 'yyyy-MM-dd' : 'yyyy-MM-dd HH:mm');
+    }
+    return v === undefined || v === null ? '' : String(v);
+  };
+  return data.slice(1).filter(r => r[0] !== '' && r[0] !== undefined)
+    .map(r => { const o = {}; FIELDS.os.forEach((f, i) => { o[f] = txt(r[i], f); }); return o; });
+}
+
+// เขียนแถวเป็นข้อความเสมอ (ตั้งรูปแบบ @ ก่อน setValues)
+function _osWrite(sh, rowIdx, values) {
+  const rg = sh.getRange(rowIdx, 1, 1, values.length);
+  rg.setNumberFormat('@');
+  rg.setValues([values]);
+}
+
 function getOsRecords(kind, room) {
-  let rows = getOfficeRows('os');
+  let rows = _osRows();
   if (kind) { const ks = kind.split(','); rows = rows.filter(r => ks.indexOf(r.kind) >= 0); }
   if (room) rows = rows.filter(r => r.room === room);
   return rows;
@@ -1025,14 +1050,15 @@ function saveOsRecord(r) {
     const ids = sh.getRange(1, 1, sh.getLastRow(), 1).getValues();
     for (let i = 1; i < ids.length; i++) {
       if (String(ids[i][0]) === String(r.id)) {
-        const created = sh.getRange(i + 1, 13).getValue() || nowStamp();
-        sh.getRange(i + 1, 1, 1, HDR.os.length).setValues([_osRow(r, String(r.id), created)]);
+        const cv = sh.getRange(i + 1, 13).getValue();
+        const created = cv instanceof Date ? Utilities.formatDate(cv, sh.getParent().getSpreadsheetTimeZone() || 'Asia/Bangkok', 'yyyy-MM-dd HH:mm') : (cv || nowStamp());
+        _osWrite(sh, i + 1, _osRow(r, String(r.id), created));
         return { ok: true, id: String(r.id) };
       }
     }
   }
   const id = r.id ? String(r.id) : uid() + Math.floor(Math.random() * 1000);
-  sh.appendRow(_osRow(r, id, nowStamp()));
+  _osWrite(sh, sh.getLastRow() + 1, _osRow(r, id, nowStamp()));
   return { ok: true, id };
 }
 
@@ -1054,7 +1080,7 @@ const OS_CLOSED = ['done','closed','paid','passed','won','lost','live','signed-o
 const OS_TRIAGE_KINDS = ['inbox','raid','followup','milestone','meeting','cr','defect','case','opp','event','bill','ptask','capture'];
 
 function _osOpen() {
-  return getOfficeRows('os').filter(r => OS_CLOSED.indexOf(r.status) < 0 && ['brief','capture'].indexOf(r.kind) < 0);
+  return _osRows().filter(r => OS_CLOSED.indexOf(r.status) < 0 && ['brief','capture'].indexOf(r.kind) < 0);
 }
 
 function _osCompact(rows) {
@@ -1090,14 +1116,14 @@ function osAssist(r) {
     }
     if (r.task === 'psr') {
       if (!r.project) return { ok: false, error: 'ไม่ระบุโปรเจกต์' };
-      const rows = getOfficeRows('os').filter(x => x.project === r.project && x.kind !== 'brief');
+      const rows = _osRows().filter(x => x.project === r.project && x.kind !== 'brief');
       const text = _osAsk('คุณคือ Project Manager ร่าง Project Status Report (PSR) รายสัปดาห์ภาษาอังกฤษสำหรับลูกค้า หัวข้อ: Overall status (RAG), '
         + 'Accomplishments, Next week plan, Milestones, Risks & Issues, Decisions needed. ' + RULE.replace('ตอบเป็นภาษาไทย ใช้ศัพท์เทคนิคภาษาอังกฤษได้ ', ''),
         'Project: ' + r.project + ' / week of ' + day + '\nRecords:\n' + (_osCompact(rows) || '(none)') + (r.text ? '\nNotes:\n' + r.text : ''));
       return saveOsRecord({ kind: 'approval', room: 'pmo', project: r.project, type: 'psr', title: 'PSR ' + r.project + ' ' + day, detail: text, status: 'pending', source: 'gemini' });
     }
     if (r.task === 'followup') {
-      const f = getOfficeRows('os').filter(x => x.id === String(r.id))[0];
+      const f = _osRows().filter(x => x.id === String(r.id))[0];
       if (!f) return { ok: false, error: 'ไม่พบรายการ' };
       const text = _osAsk('ร่างอีเมลทวงงานแบบสุภาพ สั้น ภาษาเดียวกับหัวข้องาน (ไทยหรืออังกฤษ) ไม่ต้องมี subject ' + RULE,
         'งาน: ' + f.title + '\nผู้รับผิดชอบ: ' + (f.owner || '-') + '\nกำหนด: ' + (f.due || '-') + '\nโปรเจกต์: ' + (f.project || '-') + '\nรายละเอียด: ' + (f.detail || '-'));
@@ -1158,7 +1184,7 @@ const OS_DEPTS = {
   personal: 'Personal Assistant: ปฏิทินส่วนตัว, ครอบครัว, บิล, ค่าใช้จ่าย, การเดินทาง',
 };
 
-function _osById(id) { return getOfficeRows('os').filter(x => x.id === String(id))[0]; }
+function _osById(id) { return _osRows().filter(x => x.id === String(id))[0]; }
 
 function _osDirective(r, RULE) {
   if (r.task === 'plan') {
@@ -1171,7 +1197,7 @@ function _osDirective(r, RULE) {
       'คำสั่ง: ' + d.title + '\n' + (d.detail || '') + (d.project ? '\nโปรเจกต์: ' + d.project : '') + '\n\nงานที่เปิดอยู่ตอนนี้:\n' + (_osCompact(_osOpen()) || '-')));
     const tasks = js && Array.isArray(js.tasks) ? js.tasks.filter(t => t && t.title && OS_DEPTS[t.room]).slice(0, 6) : [];
     if (!tasks.length) return { ok: false, error: 'เลขาแตกงานไม่สำเร็จ ลองใหม่อีกครั้ง' };
-    getOfficeRows('os').filter(x => x.kind === 'dtask' && x.type === d.id).forEach(x => deleteById('os', x.id));
+    _osRows().filter(x => x.kind === 'dtask' && x.type === d.id).forEach(x => deleteById('os', x.id));
     const b = saveOsBatch(tasks.map(t => ({ kind: 'dtask', room: t.room, project: d.project, type: d.id, title: t.title,
       detail: t.instruction, owner: OS_DEPTS[t.room].split(':')[0], status: 'todo', source: r.source || 'gemini' })));
     d.status = 'working'; d.result = 'แผนของเลขา: ' + (js.summary || ''); d.source = r.source || 'gemini';
@@ -1182,7 +1208,7 @@ function _osDirective(r, RULE) {
     const t = _osById(r.id);
     if (!t || t.kind !== 'dtask') return { ok: false, error: 'ไม่พบงานแผนก' };
     const d = _osById(t.type) || {};
-    const ctx = getOfficeRows('os').filter(x => (t.project && x.project === t.project) || x.room === t.room)
+    const ctx = _osRows().filter(x => (t.project && x.project === t.project) || x.room === t.room)
       .filter(x => OS_CLOSED.indexOf(x.status) < 0 && ['dtask','directive','brief'].indexOf(x.kind) < 0);
     const out = _osAsk('คุณคือ ' + OS_DEPTS[t.room] + ' ทำงานที่เลขามอบหมายให้เสร็จในคำตอบนี้ ส่งผลงานจริง (ร่าง แผน รายการ ข้อเสนอ) ไม่ใช่แค่บอกว่าจะทำ '
       + 'ปิดท้ายด้วย "สิ่งที่ต้องให้ผู้บริหารตัดสินใจ" ถ้ามี ' + RULE,
@@ -1194,7 +1220,7 @@ function _osDirective(r, RULE) {
   // merge
   const d = _osById(r.id);
   if (!d || d.kind !== 'directive') return { ok: false, error: 'ไม่พบคำสั่ง' };
-  const parts = getOfficeRows('os').filter(x => x.kind === 'dtask' && x.type === d.id);
+  const parts = _osRows().filter(x => x.kind === 'dtask' && x.type === d.id);
   if (!parts.length) return { ok: false, error: 'ยังไม่มีงานแผนก' };
   const out = _osAsk('คุณคือเลขา (Chief of Staff) รวมผลงานจากทุกแผนกเป็นรายงานเดียวถึงผู้บริหาร: 1) สรุปผู้บริหาร 3-5 บรรทัด 2) ผลจากแต่ละแผนก (สั้น) '
     + '3) จุดที่แผนกขัดกันหรือยังขาด 4) สิ่งที่ต้องตัดสินใจ 5) ขั้นต่อไปพร้อมผู้รับผิดชอบ ' + RULE,
