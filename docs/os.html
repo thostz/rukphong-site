@@ -85,6 +85,30 @@ dialog form{padding:18px}
 dialog h3{margin:0 0 12px}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--text);color:var(--surface);padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;z-index:9}
 .toast.show{opacity:1}
+/* Dashboard */
+.dfil{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin:0 0 14px}
+.dfil label{display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:600;color:var(--muted)}
+.dfil select{min-height:38px}
+.dfil .sp{flex:1}
+.kpi small{display:block;font-size:12px;color:var(--muted);margin-top:2px;white-space:nowrap}
+.charts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+@media(max-width:860px){.charts{grid-template-columns:minmax(0,1fr)}}
+.charts .box{margin:0}
+.cbox{position:relative;height:260px}
+.box h3+p.meta{margin:2px 0 10px}
+.tbl{overflow-x:auto}
+.tbl table{width:100%;border-collapse:collapse;font-size:13.5px}
+.tbl th{text-align:left;font-size:12px;color:var(--muted);font-weight:600;padding:6px 8px;border-bottom:1px solid var(--border-strong);white-space:nowrap}
+.tbl td{padding:8px;border-bottom:1px solid var(--border);vertical-align:top}
+.tbl td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rag{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:12.5px;padding:2px 9px;border-radius:99px;white-space:nowrap;color:#fff}
+.rag.R{background:#dc3c3d}.rag.A{background:#fbb315;color:#0b0b0b}.rag.G{background:#0aac23}
+.mbar{display:block;height:6px;border-radius:3px;background:var(--surface-3);margin-top:4px;min-width:70px}
+.mbar i{display:block;height:100%;border-radius:3px;background:var(--text)}
+.mbar.over i{background:#dc3c3d}
+.up li{margin:3px 0}
+.up .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--c);margin-right:6px}
+@media print{nav.rooms,.top,.status,.banner,.dfil .acts,details,.toast,.ra{display:none!important}body{background:#fff}.box,.kpi{break-inside:avoid}.charts{grid-template-columns:1fr 1fr}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 <link rel="stylesheet" href="theme.css">
@@ -111,6 +135,7 @@ dialog h3{margin:0 0 12px}
 const store={get(k,d){try{const v=localStorage.getItem('os.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('os.'+k,JSON.stringify(v))}catch(e){}}};
 const ROOMS=[
  {id:'lobby',name:'Lobby',th:'Morning Brief · สั่งงานเลขา · Capture',c:'#ffd84d'},
+ {id:'dashboard',name:'Dashboard',th:'ภาพรวมทุกโปรเจกต์ · กราฟ · รายงานสรุป',c:'#8fd6cf'},
  {id:'approvals',name:'Approval Queue',th:'ทุกอย่างที่ออกไปถึงคนอื่นต้องผ่านที่นี่',c:'#ff8a7a'},
  {id:'pmo',name:'PMO',th:'Project Delivery รายโปรเจกต์',c:'#7cc4ff'},
  {id:'func',name:'Functional ERP/WMS',th:'ออกแบบและทดสอบระบบ',c:'#7fdca4'},
@@ -187,7 +212,7 @@ const isOpen=r=>!CLOSED.has(r.status);
 const isLate=r=>r.due&&isOpen(r)&&String(r.due).slice(0,10)<today();
 function toast(t){const el=$('toast');el.textContent=t;el.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('show'),3500)}
 
-const S={recs:[],tasks:[],logs:[],api:'loading',room:'lobby',project:store.get('project',''),filterProj:'',showClosed:{},apprTab:'pending',busy:{},q:''};
+const S={dProj:'',dWeeks:8,dash:null,recs:[],tasks:[],logs:[],api:'loading',room:'lobby',project:store.get('project',''),filterProj:'',showClosed:{},apprTab:'pending',busy:{},q:''};
 
 // ── data ───────────────────────────────────────────────────
 async function loadAll(){
@@ -401,12 +426,154 @@ function viewSearch(){
    return `<article class="rec"><div class="rt"><b>${esc(r.title)}</b><span class="pill">${esc(m?m.name:r.kind)}</span><span class="pill">${esc(rm.name)}</span><span class="pill">${esc(r.status)}</span></div><div class="meta">${esc(r.project)} ${r.due?'· '+esc(r.due):''} ${r.owner?'· '+esc(r.owner):''}</div>${r.detail?`<div class="txt">${esc(String(r.detail).slice(0,300))}</div>`:''}</article>`}).join('')||'<p class="empty">ไม่พบ</p>'}</div>`;
 }
 
+// ── Dashboard (ภาพรวม + กราฟ + รายงาน) ──────────────────────
+const REF_KINDS=new Set(['brief','directive','dtask','capture','approval','project','template','solution','stakeholder','achievement','env']);
+const SER={light:['#257de0','#f47230','#00b894','#f2a600','#ee7fac','#008a17'],dark:['#338ced','#e76624','#00a888','#d28e05','#e24d8b','#0aac23']};
+const CRIT='#dc3c3d',OTHER={light:'#a3a3a3',dark:'#6b6b6b'};
+const isDark=()=>{const t=document.documentElement.dataset.theme;return t?t==='dark':!!(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)};
+const pd=s=>{const m=String(s||'').match(/^(\d{4})-(\d{2})-(\d{2})/);return m?new Date(+m[1],+m[2]-1,+m[3]):null};
+const monday=d=>{const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()-((x.getDay()+6)%7));return x};
+const dayDiff=(a,b)=>Math.round((a-b)/864e5);
+const dm=d=>d.getDate()+'/'+(d.getMonth()+1);
+let chartLib=null;const charts=[];
+function loadChartLib(){
+  if(window.Chart)return Promise.resolve();
+  if(chartLib)return chartLib;
+  const add=src=>new Promise((ok,bad)=>{const sc=document.createElement('script');sc.src=src;sc.onload=ok;sc.onerror=bad;document.head.appendChild(sc)});
+  chartLib=add('https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js').then(()=>add('theme.js')).catch(()=>{chartLib=null});
+  return chartLib;
+}
+// จับคู่ log ชั่วโมงกับชื่อโปรเจกต์ในระบบ (คำแรกของชื่อ) เหมือนหน้า PMO
+function logProject(l){const raw=String(l.project||'').trim(),low=raw.toLowerCase();
+  for(const p of projects()){const k=p.toLowerCase().split(' ')[0];if(k&&low.includes(k))return p}
+  return raw||'ไม่ระบุ'}
+function dashData(){
+  const N=S.dWeeks,P=S.dProj,t0=pd(today()),wk0=monday(t0);
+  const weeks=[];for(let i=N-1;i>=0;i--){const d=new Date(wk0);d.setDate(d.getDate()-7*i);weeks.push(d)}
+  const from=weeks[0],prevFrom=new Date(from);prevFrom.setDate(prevFrom.getDate()-7*N);
+  const inProj=r=>!P||r.project===P||(r.kind==='project'&&r.title===P);
+  const recs=S.recs.filter(inProj),work=recs.filter(r=>!REF_KINDS.has(r.kind));
+  const open=work.filter(isOpen),late=open.filter(isLate);
+  const inRange=(s,a,b)=>{const d=pd(s);return d&&d>=a&&d<b};
+  const tomorrow=new Date(t0);tomorrow.setDate(tomorrow.getDate()+1);
+  const closedNow=work.filter(r=>!isOpen(r)&&inRange(r.updated,from,tomorrow)),closedPrev=work.filter(r=>!isOpen(r)&&inRange(r.updated,prevFrom,from));
+  const createdNow=work.filter(r=>inRange(r.created,from,tomorrow)),createdPrev=work.filter(r=>inRange(r.created,prevFrom,from));
+  const madeNow=recs.filter(r=>inRange(r.created,from,tomorrow)),auto=madeNow.filter(r=>r.source==='claude'||r.source==='gemini');
+  const logs=S.logs.map(l=>Object.assign({},l,{p:logProject(l),h:Number(l.hours)||0,d:pd(l.date)})).filter(l=>l.d&&(!P||l.p===P));
+  const hNow=logs.filter(l=>l.d>=from&&l.d<tomorrow).reduce((a,l)=>a+l.h,0),hPrev=logs.filter(l=>l.d>=prevFrom&&l.d<from).reduce((a,l)=>a+l.h,0);
+  const pend=recs.filter(r=>r.kind==='approval'&&r.status==='pending');
+  const oldest=pend.reduce((m,r)=>{const d=pd(r.created);return d?Math.max(m,dayDiff(t0,d)):m},0);
+  const highRisk=open.filter(r=>r.kind==='raid'&&/high|สูง/i.test(r.priority||''));
+  // throughput ต่อสัปดาห์
+  const wIdx=s=>{const d=pd(s);if(!d||d<from||d>=tomorrow)return -1;return Math.floor(dayDiff(monday(d),from)/7)};
+  const thr={created:weeks.map(()=>0),closed:weeks.map(()=>0)};
+  work.forEach(r=>{const a=wIdx(r.created);if(a>=0)thr.created[a]++;if(!isOpen(r)){const b=wIdx(r.updated);if(b>=0)thr.closed[b]++}});
+  // ชั่วโมงต่อสัปดาห์ต่อโปรเจกต์: สีตามโปรเจกต์ (เรียงตามชั่วโมงรวมทั้งหมด ไม่เปลี่ยนตามช่วงเวลา) เกิน 6 รวมเป็น "อื่นๆ"
+  const totAll={};S.logs.forEach(l=>{const p=logProject(l);totAll[p]=(totAll[p]||0)+(Number(l.hours)||0)});
+  const order=Object.keys(totAll).sort((a,b)=>totAll[b]-totAll[a]||a.localeCompare(b));
+  const slot=p=>{const i=order.indexOf(p);return i>=0&&i<6?i:-1};
+  const hrs={};logs.forEach(l=>{const i=wIdx(l.date);if(i<0)return;const key=slot(l.p)>=0?l.p:'อื่นๆ';(hrs[key]=hrs[key]||weeks.map(()=>0))[i]+=l.h});
+  const hSeries=Object.keys(hrs).sort((a,b)=>(slot(a)<0?99:slot(a))-(slot(b)<0?99:slot(b))).map(k=>({name:k,slot:k==='อื่นๆ'?-1:slot(k),data:hrs[k]}));
+  // งานเปิดต่อห้อง
+  const roomIds=['pmo','func','tech','train','presales','career','personal','lobby'];
+  const byRoom=roomIds.map(id=>{const rs=open.filter(r=>(MODS[r.kind]||{}).room===id||r.room===id&&!MODS[r.kind]);return {id,name:room(id).name,ontime:rs.filter(r=>!isLate(r)).length,late:rs.filter(isLate).length}}).filter(x=>x.ontime+x.late>0);
+  // อายุงานเกินกำหนด
+  const age=[['1–7 วัน',1,7],['8–14 วัน',8,14],['15–30 วัน',15,30],['เกิน 30 วัน',31,1e9]].map(([n,a,b])=>({n,c:late.filter(r=>{const x=dayDiff(t0,pd(r.due));return x>=a&&x<=b}).length}));
+  // 30 วันข้างหน้า
+  const lim=new Date(t0);lim.setDate(lim.getDate()+30);
+  const upcoming=open.filter(r=>{const d=pd(r.due);return d&&d>=t0&&d<=lim}).sort((a,b)=>String(a.due).localeCompare(String(b.due)));
+  // สุขภาพโปรเจกต์
+  const health=projects().filter(p=>!P||p===P).map(p=>{
+    const reg=S.recs.find(r=>r.kind==='project'&&r.title===p)||{};
+    const po=S.recs.filter(r=>r.project===p&&!REF_KINDS.has(r.kind)&&isOpen(r));
+    const od=po.filter(isLate).length,hr=po.filter(r=>r.kind==='raid'&&/high|สูง/i.test(r.priority||'')).length;
+    const ms=po.filter(r=>r.kind==='milestone'),msLate=ms.filter(isLate).length,msRisk=ms.filter(r=>r.status==='at-risk').length;
+    const next=ms.filter(r=>!isLate(r)&&r.due).sort((a,b)=>String(a.due).localeCompare(String(b.due)))[0];
+    const used=S.logs.filter(l=>logProject(l)===p).reduce((a,l)=>a+(Number(l.hours)||0),0),bud=Number(reg.priority)||0,burn=bud?used/bud*100:null;
+    const gl=pd(reg.due),why=[];
+    if(msLate)why.push(`milestone เลยกำหนด ${msLate}`);if(hr)why.push(`risk สูง ${hr}`);if(od)why.push(`เกินกำหนด ${od}`);if(msRisk)why.push(`milestone เสี่ยง ${msRisk}`);if(burn!==null&&burn>85)why.push(`ใช้ชั่วโมง ${Math.round(burn)}%`);
+    const rag=(msLate||(hr&&od)||(burn!==null&&burn>100))?'R':(od||hr||msRisk||(burn!==null&&burn>85))?'A':'G';
+    return {p,rag,why,gl,days:gl?dayDiff(gl,t0):null,next,od,hr,fu:po.filter(r=>r.kind==='followup').length,pend:S.recs.filter(r=>r.kind==='approval'&&r.project===p&&r.status==='pending').length,used,bud,burn};
+  }).sort((a,b)=>'RAG'.indexOf(a.rag)-'RAG'.indexOf(b.rag)||a.p.localeCompare(b.p));
+  return {N,P,weeks,open,late,closedNow,closedPrev,createdNow,createdPrev,madeNow,auto,hNow,hPrev,pend,oldest,highRisk,thr,hSeries,byRoom,age,upcoming,health};
+}
+const RAGL={R:'✕ มีปัญหา',A:'! เฝ้าระวัง',G:'✓ ปกติ'};
+const delta=(a,b,unit)=>{const d=Math.round((a-b)*10)/10;return `<small>${d>0?'▲ '+d:d<0?'▼ '+(-d):'เท่าเดิม'}${d?' '+unit:''} จากช่วงก่อน</small>`};
+function viewDash(){
+  if(S.api!=='ok')return head(room('dashboard'))+'<p class="empty">ต้องเชื่อมฐานข้อมูลก่อน (ดูแถบด้านบน)</p>';
+  const D=S.dash=dashData(),pj=projects();
+  const tb=(cols,rows)=>`<details><summary>ดูเป็นตาราง</summary><div class="tbl"><table><thead><tr>${cols.map(c=>`<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map((c,i)=>`<td${i?' class="n"':''}>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>`;
+  const wl=D.weeks.map(dm);
+  const healthRows=D.health.map(h=>`<tr><td><b>${esc(h.p)}</b></td><td><span class="rag ${h.rag}">${RAGL[h.rag]}</span>${h.why.length?`<div class="meta">${esc(h.why.join(' · '))}</div>`:''}</td>
+    <td class="n">${h.gl?esc(ymd(h.gl))+`<div class="meta">${h.days>=0?'อีก '+h.days+' วัน':'ผ่านมา '+(-h.days)+' วัน'}</div>`:'-'}</td>
+    <td>${h.next?esc(h.next.title)+`<div class="meta">${esc(String(h.next.due).slice(0,10))}</div>`:'-'}</td>
+    <td class="n">${h.od}</td><td class="n">${h.hr}</td><td class="n">${h.fu}</td><td class="n">${h.pend}</td>
+    <td class="n">${h.bud?`${Math.round(h.used)} / ${h.bud} ชม.<span class="mbar${h.burn>100?' over':''}"><i style="width:${Math.min(100,h.burn)}%"></i></span>`:h.used?Math.round(h.used)+' ชม.':'-'}</td></tr>`).join('');
+  const UPMAX=15;
+  return head(room('dashboard'),`<span class="pill">ข้อมูล ณ ${esc(today())}</span>`)+
+  `<div class="dfil"><label>โปรเจกต์<select id="dproj2"><option value="">ทุกโปรเจกต์</option>${pj.map(p=>`<option${S.dProj===p?' selected':''}>${esc(p)}</option>`).join('')}</select></label>
+   <label>ช่วงเวลา<select id="dweeks">${[4,8,12].map(n=>`<option value="${n}"${S.dWeeks===n?' selected':''}>${n} สัปดาห์ล่าสุด</option>`).join('')}</select></label><span class="sp"></span>
+   <div class="acts"><button type="button" class="btn btn-sm" data-dcopy="1">คัดลอกรายงานสรุป</button><button type="button" class="btn btn-sm" data-dprint="1">พิมพ์ / PDF</button></div></div>
+  <div class="kpis">
+   <div class="kpi"><b>${D.open.length}</b><span>งานเปิดอยู่</span></div>
+   <div class="kpi hot"><b>${D.late.length}</b><span>เกินกำหนด</span></div>
+   <div class="kpi"><b>${D.closedNow.length}</b><span>ปิดได้ใน ${D.N} สัปดาห์</span>${delta(D.closedNow.length,D.closedPrev.length,'งาน')}</div>
+   <div class="kpi${D.pend.length?' hot':''}"><b>${D.pend.length}</b><span>รออนุมัติ</span>${D.pend.length?`<small>เก่าสุด ${D.oldest} วัน</small>`:''}</div>
+   <div class="kpi"><b>${D.highRisk.length}</b><span>Risk/Issue สูงที่เปิดอยู่</span></div>
+   <div class="kpi"><b>${Math.round(D.hNow)}</b><span>ชั่วโมงใน ${D.N} สัปดาห์</span>${delta(D.hNow,D.hPrev,'ชม.')}</div>
+   <div class="kpi"><b>${D.madeNow.length?Math.round(D.auto.length/D.madeNow.length*100)+'%':'-'}</b><span>สร้างโดย Claude/AI</span>${D.madeNow.length?`<small>${D.auto.length} จาก ${D.madeNow.length} รายการ</small>`:''}</div></div>
+  <section class="box"><div class="mh"><h3>สุขภาพโปรเจกต์</h3><small>แดง: milestone เลย, risk สูงพร้อมงานเกิน หรือชั่วโมงเกินงบ · เหลือง: มีงานเกิน, risk สูง, milestone เสี่ยง หรือชั่วโมงเกิน 85%</small></div>
+   ${D.health.length?`<div class="tbl"><table><thead><tr><th>โปรเจกต์</th><th>สถานะ</th><th>Go-live</th><th>Milestone ถัดไป</th><th>เกินกำหนด</th><th>Risk สูง</th><th>Follow-up</th><th>รออนุมัติ</th><th>ชั่วโมง / งบ</th></tr></thead><tbody>${healthRows}</tbody></table></div>`:'<p class="empty">ยังไม่มีโปรเจกต์ เพิ่มที่ห้อง PMO หรือรัน /sync-projects</p>'}</section>
+  <div class="charts">
+   <section class="box"><h3>งานเข้า vs งานปิด ต่อสัปดาห์</h3><p class="meta">งานปิดนับจากวันที่อัปเดตล่าสุดของรายการที่ปิดแล้ว · สัปดาห์ล่าสุดยังไม่จบ</p><div class="cbox"><canvas id="c-thr" role="img" aria-label="กราฟเส้นงานเข้าและงานปิดต่อสัปดาห์"></canvas></div>
+    ${tb(['สัปดาห์เริ่ม','งานเข้า','งานปิด'],wl.map((w,i)=>[w,D.thr.created[i],D.thr.closed[i]]))}</section>
+   <section class="box"><h3>ชั่วโมงทำงานต่อสัปดาห์</h3><p class="meta">จาก Work Log ใน Office แยกตามโปรเจกต์ (6 อันดับชั่วโมงรวมสูงสุด ที่เหลือรวมเป็น "อื่นๆ") · สัปดาห์ล่าสุดยังไม่จบ</p><div class="cbox"><canvas id="c-hrs" role="img" aria-label="กราฟแท่งซ้อนชั่วโมงต่อสัปดาห์แยกโปรเจกต์"></canvas></div>
+    ${tb(['สัปดาห์เริ่ม'].concat(D.hSeries.map(s=>s.name)),wl.map((w,i)=>[w].concat(D.hSeries.map(s=>Math.round(s.data[i]*10)/10))))}</section>
+   <section class="box"><h3>งานเปิดอยู่ แยกห้อง</h3><p class="meta">ตามกำหนด กับ เกินกำหนด</p><div class="cbox"><canvas id="c-room" role="img" aria-label="กราฟแท่งแนวนอนงานเปิดแยกห้อง"></canvas></div>
+    ${tb(['ห้อง','ตามกำหนด','เกินกำหนด'],D.byRoom.map(r=>[r.name,r.ontime,r.late]))}</section>
+   <section class="box"><h3>งานเกินกำหนด แยกตามอายุ</h3><p class="meta">นับจากวันครบกำหนดถึงวันนี้</p><div class="cbox"><canvas id="c-age" role="img" aria-label="กราฟแท่งจำนวนงานเกินกำหนดตามช่วงอายุ"></canvas></div>
+    ${tb(['ช่วง','จำนวน'],D.age.map(a=>[a.n,a.c]))}</section></div>
+  <section class="box" style="margin-top:16px"><div class="mh"><h3>30 วันข้างหน้า</h3><small>${D.upcoming.length} รายการ</small></div>
+   ${D.upcoming.length?`<ul class="up">${D.upcoming.slice(0,UPMAX).map(r=>{const m=MODS[r.kind]||{},rm=room(m.room||r.room)||{c:'#ccc'};return `<li><span class="dot" style="--c:${rm.c}"></span><b>${esc(String(r.due).slice(0,10))}</b> ${esc(r.title)} <span class="meta" style="display:inline">${esc(m.name||r.kind)}${r.project?' · '+esc(r.project):''}${r.owner?' · '+esc(r.owner):''}</span></li>`}).join('')}</ul>${D.upcoming.length>UPMAX?`<p class="meta">และอีก ${D.upcoming.length-UPMAX} รายการ</p>`:''}`:'<p class="empty">ไม่มีงานครบกำหนดใน 30 วัน</p>'}</section>`;
+}
+async function drawDash(){
+  const D=S.dash;if(!D)return;
+  await loadChartLib();
+  if(!window.Chart||S.room!=='dashboard'||S.dash!==D)return;
+  charts.splice(0).forEach(c=>c.destroy());
+  const mode=isDark()?'dark':'light',C=SER[mode],lbl=D.weeks.map(dm);
+  const base=(stacked,horiz)=>({responsive:true,maintainAspectRatio:false,animation:false,interaction:{mode:'index',intersect:false},indexAxis:horiz?'y':'x',
+    plugins:{legend:{position:'bottom',labels:{boxWidth:10,boxHeight:10}}},
+    scales:{x:{stacked,grid:{display:!!horiz},ticks:{precision:0},beginAtZero:true},y:{stacked,grid:{display:!horiz},ticks:{precision:0},beginAtZero:true}}});
+  const mk=(id,cfg)=>{const el=document.getElementById(id);if(el)charts.push(new Chart(el,cfg))};
+  const line=(name,data,c)=>({label:name,data,borderColor:c,backgroundColor:c,borderWidth:2,pointRadius:3,pointHoverRadius:6,tension:0});
+  mk('c-thr',{type:'line',data:{labels:lbl,datasets:[line('งานเข้า',D.thr.created,C[0]),line('งานปิด',D.thr.closed,C[1])]},options:base(false)});
+  const hopt=base(true);if(D.hSeries.length<2)hopt.plugins.legend.display=false;
+  // แท่งซ้อน: เว้นช่อง 2px สีพื้นระหว่างชั้น และมนเฉพาะปลายบนสุด
+  const gap=getComputedStyle(document.body).backgroundColor,last=D.hSeries.length-1;
+  mk('c-hrs',{type:'bar',data:{labels:lbl,datasets:D.hSeries.map((s,i)=>({label:s.name,data:s.data.map(v=>Math.round(v*10)/10),backgroundColor:s.slot<0?OTHER[mode]:C[s.slot],borderColor:gap,borderWidth:{top:i?2:0},borderRadius:i===last?{topLeft:4,topRight:4}:0,borderSkipped:false,maxBarThickness:28}))},options:hopt});
+  mk('c-room',{type:'bar',data:{labels:D.byRoom.map(r=>r.name),datasets:[{label:'ตามกำหนด',data:D.byRoom.map(r=>r.ontime),backgroundColor:C[0],borderRadius:0,maxBarThickness:18},{label:'เกินกำหนด',data:D.byRoom.map(r=>r.late),backgroundColor:CRIT,borderColor:gap,borderWidth:{left:2},borderRadius:{topRight:4,bottomRight:4},borderSkipped:false,maxBarThickness:18}]},options:base(true,true)});
+  const aopt=base(false);aopt.plugins.legend.display=false;aopt.interaction={mode:'nearest',intersect:false};
+  mk('c-age',{type:'bar',data:{labels:D.age.map(a=>a.n),datasets:[{label:'งานเกินกำหนด',data:D.age.map(a=>a.c),backgroundColor:CRIT,borderRadius:4,maxBarThickness:44}]},options:aopt});
+}
+function dashReport(){
+  const D=S.dash;if(!D)return '';
+  const L=[`รายงานสรุป ${today()} (${D.N} สัปดาห์ล่าสุด, ${D.P||'ทุกโปรเจกต์'})`,'',
+   `งานเปิด ${D.open.length} (เกินกำหนด ${D.late.length}) · ปิดได้ ${D.closedNow.length} (ช่วงก่อน ${D.closedPrev.length}) · รออนุมัติ ${D.pend.length} · Risk/Issue สูง ${D.highRisk.length} · ชั่วโมง ${Math.round(D.hNow)} (ช่วงก่อน ${Math.round(D.hPrev)})`,''];
+  if(D.health.length){L.push('สถานะโปรเจกต์');D.health.forEach(h=>L.push(`- ${h.p}: ${RAGL[h.rag].slice(2)}${h.why.length?' ('+h.why.join(', ')+')':''}${h.gl?` · go-live ${ymd(h.gl)} ${h.days>=0?'อีก '+h.days+' วัน':'ผ่านมา '+(-h.days)+' วัน'}`:''}${h.next?` · milestone ถัดไป ${h.next.title} ${String(h.next.due).slice(0,10)}`:''}`));L.push('')}
+  if(D.late.length){L.push('เกินกำหนด');D.late.slice().sort((a,b)=>String(a.due).localeCompare(String(b.due))).slice(0,10).forEach(r=>L.push(`- ${String(r.due).slice(0,10)} ${r.title}${r.project?' ('+r.project+')':''}${r.owner?' – '+r.owner:''}`));L.push('')}
+  if(D.upcoming.length){L.push('30 วันข้างหน้า');D.upcoming.slice(0,10).forEach(r=>L.push(`- ${String(r.due).slice(0,10)} ${r.title}${r.project?' ('+r.project+')':''}`))}
+  return L.join('\n');
+}
+
 function render(){
   renderStatus();renderNav();
   const v=$('view');
   if(S.api==='loading'){v.innerHTML='<p class="empty">กำลังโหลดข้อมูล…</p>';return}
   if(S.q){v.innerHTML=viewSearch();return}
-  v.innerHTML=S.room==='lobby'?viewLobby():S.room==='approvals'?viewApprovals():S.room==='pmo'?viewPmo():viewRoom(S.room);
+  if(S.room!=='dashboard')charts.splice(0).forEach(c=>c.destroy());
+  v.innerHTML=S.room==='lobby'?viewLobby():S.room==='dashboard'?viewDash():S.room==='approvals'?viewApprovals():S.room==='pmo'?viewPmo():viewRoom(S.room);
+  if(S.room==='dashboard')drawDash();
 }
 
 // ── form dialog ───────────────────────────────────────────
@@ -448,6 +615,8 @@ document.addEventListener('click',async e=>{
   if(d.aipsr){const r=await assist('psr',{project:S.project},'กำลังร่าง PSR…');if(r)toast('ร่าง PSR แล้ว อยู่ใน Approval Queue');return}
   if(d.aifu){const r=await assist('followup',{id:d.aifu},'กำลังร่าง…');if(r)toast('ร่างเมลทวงแล้ว อยู่ใน Approval Queue');return}
   if(d.dirrun){runDirective(d.dirrun);return}
+  if(d.dprint){window.print();return}
+  if(d.dcopy){const txt=dashReport();try{await navigator.clipboard.writeText(txt);toast('คัดลอกรายงานแล้ว วางในอีเมลหรือแชทได้เลย')}catch(x){const ta=document.createElement('textarea');ta.value=txt;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');toast('คัดลอกรายงานแล้ว')}catch(y){toast('คัดลอกไม่สำเร็จ')}ta.remove()}return}
   if(d.dirmerge){S.busy['dir:'+d.dirmerge]='เลขากำลังรวมผล…';render();const r=await osPost('osAssist',{task:'merge',id:d.dirmerge});delete S.busy['dir:'+d.dirmerge];if(!r||!r.ok)toast('รวมผลไม่สำเร็จ');await refresh();render();return}
   const ar=d.appr||d.rej||d.asave||d.adone;
   if(ar){const r=S.recs.find(x=>x.id===ar);if(!r)return;const body=document.querySelector(`[data-abody="${CSS.escape(ar)}"]`),to=document.querySelector(`[data-ato="${CSS.escape(ar)}"]`);
@@ -460,6 +629,8 @@ document.addEventListener('change',async e=>{
   const t=e.target;
   if(t.dataset.st){const r=S.recs.find(x=>x.id===t.dataset.st);if(r&&await save(Object.assign({},r,{status:t.value}))){toast('อัปเดตสถานะแล้ว');render()}}
   if(t.id==='fproj'){S.filterProj=t.value;render()}
+  if(t.id==='dproj2'){S.dProj=t.value;render()}
+  if(t.id==='dweeks'){S.dWeeks=+t.value;render()}
 });
 document.addEventListener('submit',async e=>{
   const f=e.target,mode=e.submitter&&e.submitter.dataset.mode;
