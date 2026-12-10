@@ -85,6 +85,20 @@ function getOrCreate(name, headers) {
   return sh;
 }
 
+// Google Sheets แปลง "2026-12-10" ที่บันทึกลงไปเป็นชนิดวันที่เอง พอ getValues() จะได้ Date object
+// ถ้าใช้ String() จะได้ "Thu Dec 10 2026 00:00:00 GMT+0700 (...)" ซึ่งหน้าเว็บกรอง/สรุปตามวันไม่ได้
+// จึงแปลงกลับเป็น yyyy-MM-dd (หรือ yyyy-MM-dd HH:mm ถ้ามีเวลา) ตาม timezone ของชีต
+let _sheetTz = null;
+function cellOut(v) {
+  if (v === undefined || v === null) return '';
+  if (v instanceof Date) {
+    if (!_sheetTz) _sheetTz = getSS().getSpreadsheetTimeZone() || 'Asia/Bangkok';
+    const hm = Utilities.formatDate(v, _sheetTz, 'HH:mm');
+    return Utilities.formatDate(v, _sheetTz, hm === '00:00' ? 'yyyy-MM-dd' : 'yyyy-MM-dd HH:mm');
+  }
+  return String(v);
+}
+
 function sheetToObjects(sh, fields) {
   const data = sh.getDataRange().getValues();
   if (data.length <= 1) return [];
@@ -92,7 +106,7 @@ function sheetToObjects(sh, fields) {
     .filter(row => row[0] !== '' && row[0] !== undefined)
     .map(row => {
       const obj = {};
-      fields.forEach((f, i) => { obj[f] = row[i] !== undefined ? String(row[i]) : ''; });
+      fields.forEach((f, i) => { obj[f] = cellOut(row[i]); });
       return obj;
     });
 }
