@@ -10,122 +10,93 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-/* Consultant Office — pixel building: 3 floors (Lobby / departments / work-type rooms).
-   Click a character → chat + assigned tasks. Lobby board → Activities (tasks, work log, chat feed).
-   Data lives in the same Google Sheet via Apps Script (config.js → gsGet / gsPost). */
+/* Consultant Office — the Mega Project as a living pixel office.
+   One floor plan (13 rooms on a tile grid, 2 corridors, doors). Characters walk between rooms (BFS) when work moves:
+   the secretary hands directives to departments, departments bring results back, drafts are carried to Approval,
+   and "Claude บนเครื่อง" delivers what local Claude Code wrote. Data: Mega Project records (osrecords, OS token)
+   + the Office sheets (chat, tasks, log, layout) via Apps Script (config.js → gsGet / gsPost). */
 :root{--bg:#efe6d2;--ink:#2a2233;--mute:#6d6275;--panel:#fffaf0;--line:#2a2233;--wall:#f2d9a6;--wall2:#e6c88d;
- --acc:#1f8a8a;--hot:#d4553b;--ok:#2e9a57;--warn:#d98a1e;--sky:#8fd3f4;--city:#6fa7c7;--shadow:#0003}
+ --acc:#1f8a8a;--hot:#d4553b;--ok:#2e9a57;--warn:#d98a1e;--shadow:#0003}
 @media(prefers-color-scheme:dark){:root{--bg:#17131f;--ink:#efe6d8;--mute:#a99fb3;--panel:#221c2c;--line:#0b0910;--wall:#3a2f4a;--wall2:#2f2640;
- --hot:#ff7a5c;--ok:#4fcf86;--warn:#f1aa3d;--sky:#1c2350;--city:#2b3570;--shadow:#0008}}
+ --hot:#ff7a5c;--ok:#4fcf86;--warn:#f1aa3d;--shadow:#0008}}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 'Noto Sans Thai',system-ui,sans-serif;overflow-x:clip}
-.px{font-family:Silkscreen,monospace}
-button{font:inherit;color:inherit}
 [hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 'Noto Sans Thai',system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit}
 .app{display:grid;grid-template-columns:minmax(0,1fr)}
 @media(min-width:1000px){.app.open{grid-template-columns:minmax(0,1fr) 440px}}
 
 /* ── top: facade ── */
-.facade{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:14px 20px;padding:18px max(3vw,14px);
- background:repeating-linear-gradient(90deg,var(--wall) 0 32px,var(--wall2) 32px 36px);border-bottom:8px solid var(--line)}
-.win{flex:none;width:120px;height:78px;border:6px solid var(--line);background:linear-gradient(var(--sky) 58%,var(--city) 58%);position:relative}
-.win::before{content:"";position:absolute;left:50%;top:0;bottom:0;width:6px;background:var(--line)}
-.sign{background:var(--line);color:#f7e6b5;padding:10px 16px;border:4px solid var(--acc);box-shadow:6px 6px 0 var(--shadow)}
-.sign h1{margin:0;font:700 clamp(18px,3vw,30px)/1.05 Silkscreen,monospace;letter-spacing:1px}
-.sign p{margin:4px 0 0;font-size:13px;color:#cfe9e6}
+.facade{display:flex;flex-wrap:wrap;align-items:center;gap:12px 18px;padding:14px max(2.5vw,12px);
+ background:repeating-linear-gradient(90deg,var(--wall) 0 32px,var(--wall2) 32px 36px);border-bottom:6px solid var(--line)}
+.sign{background:var(--line);color:#f7e6b5;padding:8px 14px;border:4px solid var(--acc);box-shadow:5px 5px 0 var(--shadow)}
+.sign h1{margin:0;font:700 clamp(17px,2.8vw,28px)/1.05 Silkscreen,monospace;letter-spacing:1px}
+.sign p{margin:4px 0 0;font-size:12.5px;color:#cfe9e6}
 .stats{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}
-.stat{background:var(--panel);border:3px solid var(--line);padding:4px 10px;min-width:84px;box-shadow:3px 3px 0 var(--shadow)}
-.stat b{display:block;font:700 20px/1.1 Silkscreen,monospace}
+.stat{background:var(--panel);border:3px solid var(--line);padding:3px 10px;min-width:80px;box-shadow:3px 3px 0 var(--shadow)}
+.stat b{display:block;font:700 19px/1.1 Silkscreen,monospace}
 .stat span{font-size:12px;color:var(--mute)}
 .stat.hot b{color:var(--hot)}.stat.warn b{color:var(--warn)}.stat.ok b{color:var(--ok)}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:8px max(2.5vw,12px);font-size:13px;color:var(--mute)}
+.bar .sp{flex:1}
+.st{white-space:nowrap;font:600 12px/1.3 'Noto Sans Thai',sans-serif;border:2px solid var(--line);background:var(--panel);color:var(--ink);padding:2px 8px}
+.st.ok{background:#cdeedd;color:#14512c}.st.warn{background:#ffe6b8;color:#7a4a00}.st.bad{background:#ffd3cc;color:#8a1f10}
+.tools{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.tb{min-height:38px;border:3px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;padding:0 10px;font:600 13px 'Noto Sans Thai',sans-serif;box-shadow:3px 3px 0 var(--shadow)}
+.tb[aria-pressed=true]{background:var(--acc);color:#fff}
+.tb.pri{background:var(--hot);color:#fff}
+.tb:focus-visible{outline:3px dashed var(--hot);outline-offset:2px}
+.etools{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:8px max(2.5vw,12px);background:color-mix(in srgb,var(--warn) 22%,var(--bg));border-bottom:3px dashed var(--warn)}
+.etools select{width:auto;font:600 14px 'Noto Sans Thai',sans-serif;padding:4px 6px;border:2px solid var(--line);background:var(--panel);color:var(--ink);min-height:36px}
+.etools span{font-size:13px}
+.banner{margin:0 max(2.5vw,12px) 8px;padding:10px 12px;border:3px solid var(--hot);background:var(--panel);font-size:14px}
+.banner form{display:flex;gap:6px;margin-top:8px}
 
-/* ── building ── */
-.building{padding:8px max(3vw,14px) 40px}
-.floor{margin-top:18px}
-.flabel{display:flex;align-items:center;gap:10px;margin:0 0 8px;font:700 13px Silkscreen,monospace;color:var(--mute)}
-.flabel::after{content:"";flex:1;height:4px;background:var(--line);opacity:.25}
-.rooms{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
-.room{border:5px solid var(--line);background:var(--line);box-shadow:6px 6px 0 var(--shadow);display:flex;flex-direction:column}
-.room.wide{grid-column:1/-1}
-.rooms.two{grid-template-columns:repeat(auto-fit,minmax(max(300px,40%),1fr))}
-.rwall{display:flex;align-items:center;gap:8px;padding:8px 10px;background:var(--rw)}
-.rsign{background:var(--line);color:#fff;padding:3px 8px;font:700 12px Silkscreen,monospace;letter-spacing:.5px}
-.rsub{font-size:12.5px;color:#2a2233;font-weight:600}
-.rcount{margin-left:auto;font:700 11px Silkscreen,monospace;background:#fff;color:#2a2233;border:2px solid var(--line);padding:1px 6px}
-.stage{flex:1;display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-end;gap:8px 4px;padding:16px 8px 14px;
- background:repeating-linear-gradient(0deg,var(--f1) 0 22px,var(--f2) 22px 24px);min-height:220px}
-
-/* station */
-.st{position:relative;width:140px;height:188px;background:none;border:0;padding:0;cursor:pointer}
-.st:focus-visible,.prop:focus-visible{outline:4px dashed var(--acc);outline-offset:4px}
-.rug{position:absolute;left:8px;right:8px;bottom:0;height:52px;background:#0002}
-.st.on .rug{background:color-mix(in srgb,var(--acc) 55%,transparent)}
-.spr{position:absolute;left:50%;bottom:56px;width:66px;height:88px;margin-left:-33px}
-.wk{position:absolute;inset:0;transition:transform 1.4s steps(7)}
-.fl{position:absolute;inset:0}.fl.flip{transform:scaleX(-1)}
-.bob{position:absolute;inset:0;animation:bob 1.6s steps(2) infinite}
-.bob svg{position:absolute;inset:0;width:100%;height:100%;display:block}
-.bob .fb{opacity:0}
-@keyframes bob{50%{transform:translateY(-3px)}}
-/* states (idea from Pixel Agents): idle wander · typing · done · waiting · error */
-.st.walking .bob{animation-duration:.28s}
-.st.busy .bob{animation:none}
-.st.busy .fa{animation:fa .32s steps(1) infinite}.st.busy .fb{animation:fb .32s steps(1) infinite}
+/* ── map ── */
+.mapwrap{overflow-x:auto;padding:4px max(2.5vw,12px) 28px}
+.map{position:relative;margin:0 auto;box-shadow:6px 6px 0 var(--shadow)}
+.map canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}
+body.editing .map{cursor:crosshair}
+.hs{position:absolute;background:none;border:0;padding:0;cursor:pointer;z-index:2}
+.hs:focus-visible,.ag:focus-visible,.rs:focus-visible{outline:3px dashed var(--hot);outline-offset:2px}
+.hs:hover{background:#fff3}
+.rs{position:absolute;z-index:3;display:flex;align-items:center;gap:4px;white-space:nowrap;overflow:hidden;background:none;border:0;padding:0;cursor:pointer}
+.rs b{font:700 var(--fs,10px)/1 Silkscreen,monospace;color:#fff;background:var(--acc);padding:2px 5px;letter-spacing:.5px;overflow:hidden;text-overflow:ellipsis}
+.rs span{font:700 var(--fs,10px)/1 Silkscreen,monospace;background:#fff;color:#2a2233;border:2px solid var(--line);padding:1px 4px;flex:none}
+.rs span.late{background:var(--hot);color:#fff}
+.np{position:absolute;z-index:4;transform:translateX(-50%);white-space:nowrap;background:var(--panel);border:2px solid var(--line);padding:0 5px;
+ font:600 var(--fs,10px)/1.4 'Noto Sans Thai',sans-serif;pointer-events:none}
+.ag{position:absolute;background:none;border:0;padding:0;cursor:pointer;transition:left .09s linear,top .09s linear}
+.map.nojump .ag{transition:none}
+.ag .bob{position:absolute;inset:0;animation:bob 1.6s steps(2) infinite}
+.ag .bob svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.ag .fb{opacity:0}
+.ag.flip .bob{transform:scaleX(-1)}
+@keyframes bob{50%{translate:0 -6%}}
+.ag.walk .bob{animation-duration:.3s}
+/* states (Pixel Agents idea): typing · done · waiting · error · carrying */
+.ag.busy .bob{animation:none}
+.ag.busy .fa{animation:fa .32s steps(1) infinite}.ag.busy .fb{animation:fb .32s steps(1) infinite}
 @keyframes fa{50%{opacity:0}}@keyframes fb{50%{opacity:1}}
-.st.done .bob{animation:jump .42s steps(3) 4}
-@keyframes jump{50%{transform:translateY(-16px)}}
-.st.err .spr{animation:shake .1s steps(2) 8}
-@keyframes shake{50%{transform:translateX(4px)}}
-.exc{position:absolute;left:50%;top:-22px;margin-left:-9px;width:18px;height:20px;display:none;background:#ffd23f;border:3px solid var(--line);
- font:700 12px/14px Silkscreen,monospace;color:#2a2233;text-align:center;animation:exc 1s steps(2) infinite}
-.st.wait:not(.busy) .exc{display:block}
-@keyframes exc{50%{transform:translateY(-4px)}}
-.desk{position:absolute;left:10px;right:10px;bottom:14px;height:56px;background:#8a5a3b;border:4px solid var(--line);box-shadow:inset 0 9px 0 #a8714a}
-.mon{position:absolute;left:28px;bottom:60px;width:40px;height:26px;background:var(--line);z-index:2}
-.mon::after{content:"";position:absolute;inset:3px;background:var(--acc);opacity:.85}
-.st.busy .mon::after{animation:blink .5s steps(2) infinite}
-@keyframes blink{50%{opacity:.25}}
-.mug{position:absolute;right:30px;bottom:60px;width:11px;height:11px;background:#fff;border:3px solid var(--line);z-index:2}
-.tag{position:absolute;left:50%;bottom:-6px;transform:translateX(-50%);white-space:nowrap;background:var(--panel);border:3px solid var(--line);padding:1px 7px;font-size:12.5px;font-weight:600;z-index:3}
-.tag b{display:block;font:700 10px/1.2 Silkscreen,monospace;color:var(--acc)}
-.badge{position:absolute;right:14px;top:4px;z-index:4;background:var(--hot);color:#fff;border:3px solid var(--line);font:700 11px Silkscreen,monospace;padding:0 5px;display:none}
+.ag.done .bob{animation:jump .42s steps(3) 4}
+@keyframes jump{50%{translate:0 -28%}}
+.ag.err{animation:shake .1s steps(2) 8}
+@keyframes shake{50%{translate:3px 0}}
+.exc{position:absolute;left:50%;top:-34%;margin-left:-.5em;display:none;background:#ffd23f;border:2px solid var(--line);
+ font:700 10px/1.3 Silkscreen,monospace;color:#2a2233;padding:0 3px;animation:exc 1s steps(2) infinite}
+.ag.wait:not(.busy):not(.talk) .exc{display:block}
+@keyframes exc{50%{translate:0 -3px}}
+.paper{position:absolute;right:-28%;top:28%;width:46%;height:40%;background:#fff;border:2px solid var(--line);display:none}
+.paper::before{content:"";position:absolute;left:18%;right:18%;top:28%;height:2px;background:#8a8f9c;box-shadow:0 4px 0 #8a8f9c}
+.ag.carry .paper{display:block}
+.ag.on::after{content:"";position:absolute;left:10%;right:10%;bottom:-8%;height:14%;background:var(--acc);opacity:.6;z-index:-1}
+.ag.pick{outline:3px dashed var(--warn);outline-offset:3px}
+.badge{position:absolute;right:-12%;top:-4%;background:var(--hot);color:#fff;border:2px solid var(--line);font:700 10px/1.2 Silkscreen,monospace;padding:0 4px;display:none}
 .badge.show{display:block}
-.bub{position:absolute;left:50%;top:0;transform:translateX(-20%);background:var(--panel);border:3px solid var(--line);padding:2px 7px;font-size:12px;white-space:nowrap;z-index:5;opacity:0;transition:opacity .2s}
-.st:hover .bub,.st.on .bub,.st.busy .bub,.st.talk .bub{opacity:1}
-
-/* props (decor + lobby board) */
-.prop{position:relative;width:120px;height:150px;flex:none;background:none;border:0;padding:0}
-.prop.board{cursor:pointer;width:150px}
-.pl{position:absolute;left:50%;transform:translateX(-50%)}
-.cork{bottom:44px;width:128px;height:92px;background:#c48a4a;border:5px solid var(--line);box-shadow:inset 0 0 0 4px #a06a33}
-.cork i{position:absolute;width:26px;height:22px;border:2px solid var(--line)}
-.ptxt{bottom:8px;white-space:nowrap;background:var(--acc);color:#fff;border:3px solid var(--line);padding:1px 8px;font:700 11px Silkscreen,monospace}
-.plant{bottom:0;width:34px;height:40px;background:#b5562f;border:4px solid var(--line)}
-.plant::before{content:"";position:absolute;left:-14px;bottom:34px;width:54px;height:54px;background:#3f9a4a;border:4px solid var(--line);box-shadow:inset -8px -8px 0 #2f7a3a}
-.sofa{bottom:0;width:110px;height:44px;background:#5a6fb0;border:4px solid var(--line);box-shadow:inset 0 -14px 0 #46589a}
-.table{bottom:6px;width:116px;height:64px;background:#8a5a3b;border:4px solid var(--line);box-shadow:inset 0 10px 0 #a8714a}
-.wb{bottom:30px;width:112px;height:80px;background:#fdfdf8;border:5px solid #9aa0a8;outline:4px solid var(--line)}
-.wb::before{content:"";position:absolute;left:10px;top:12px;width:60px;height:4px;background:#2f6fd0;box-shadow:0 12px 0 #d0402f,10px 24px 0 #2e9a57}
-.screen{bottom:34px;width:110px;height:70px;background:#132;border:5px solid var(--line)}
-.screen::before{content:"";position:absolute;inset:8px;background:repeating-linear-gradient(0deg,#3c6 0 3px,transparent 3px 9px);opacity:.8}
-.alarm{bottom:110px;width:26px;height:16px;background:var(--hot);border:4px solid var(--line);animation:blink 1s steps(2) infinite}
-.proj{bottom:30px;width:118px;height:82px;background:#f4f4f0;border:5px solid var(--line)}
-.proj::before{content:"";position:absolute;left:14px;top:14px;width:50px;height:36px;background:var(--acc);opacity:.5}
-.rack{bottom:0;width:48px;height:120px;background:#3a3a46;border:4px solid var(--line);box-shadow:inset 0 0 0 4px #2a2a33}
-.rack::before{content:"";position:absolute;left:8px;right:8px;top:10px;height:4px;background:#3c6;box-shadow:0 14px 0 #3c6,0 28px 0 #fc3,0 42px 0 #3c6,0 56px 0 #3c6,0 70px 0 #fc3}
-.gantt{bottom:34px;width:112px;height:76px;background:#fff;border:5px solid var(--line)}
-.prop.sm{width:56px}
-.shelf{bottom:0;width:70px;height:120px;background:#7a4e2f;border:4px solid var(--line);box-shadow:inset 0 -36px 0 #6a4227,inset 0 -40px 0 var(--line),inset 0 -76px 0 #6a4227,inset 0 -80px 0 var(--line)}
-.shelf::before{content:"";position:absolute;left:6px;bottom:44px;width:50px;height:28px;background:linear-gradient(90deg,#d4553b 0 10px,#2f6fd0 10px 20px,#e0a43a 20px 30px,#2e9a57 30px 40px,#7a4ea0 40px)}
-.cooler{bottom:0;width:36px;height:96px;background:#e8eef2;border:4px solid var(--line)}
-.cooler::before{content:"";position:absolute;left:3px;right:3px;top:-30px;height:30px;background:#8fd3f4;border:4px solid var(--line);border-bottom:0}
-.printer{bottom:0;width:84px;height:56px;background:#d7d7de;border:4px solid var(--line);box-shadow:inset 0 14px 0 #b9b9c4}
-.printer::before{content:"";position:absolute;left:14px;top:-18px;width:48px;height:18px;background:#fff;border:3px solid var(--line);border-bottom:0}
-.coffee{bottom:0;width:52px;height:70px;background:#3a3a46;border:4px solid var(--line);box-shadow:inset 0 22px 0 #d4553b}
-.coffee::before{content:"";position:absolute;left:14px;bottom:6px;width:16px;height:14px;background:#fff;border:3px solid var(--line)}
-.lamp{bottom:0;width:10px;height:100px;background:var(--line)}
-.lamp::before{content:"";position:absolute;left:-18px;top:-6px;width:42px;height:24px;background:#ffd23f;border:4px solid var(--line);animation:blink 3s steps(2) infinite}
-.gantt::before{content:"";position:absolute;left:8px;top:8px;width:40px;height:8px;background:var(--acc);box-shadow:20px 14px 0 var(--warn),46px 28px 0 var(--hot),30px 42px 0 var(--ok)}
+.bub{position:absolute;left:50%;bottom:100%;transform:translate(-50%,-4px);background:var(--panel);border:2px solid var(--line);padding:1px 7px;
+ font:500 12px/1.35 'Noto Sans Thai',sans-serif;white-space:nowrap;opacity:0;transition:opacity .15s;pointer-events:none;max-width:230px;overflow:hidden;text-overflow:ellipsis}
+.ag:hover .bub,.ag.talk .bub,.ag.busy .bub{opacity:1}
+.ag:hover,.ag.talk,.ag.busy{z-index:60!important}
 
 /* ── side panel ── */
 .panel{display:none;flex-direction:column;background:var(--panel);border-left:5px solid var(--line);height:100vh;position:sticky;top:0}
@@ -176,36 +147,44 @@ details{margin-top:6px}summary{cursor:pointer;font-size:13px;color:var(--acc);fo
 .filters select{width:auto}
 .sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:10px}
 .sum div{border:3px solid var(--line);padding:4px 8px;background:var(--bg)}.sum b{display:block;font:700 18px Silkscreen,monospace}.sum span{font-size:12px;color:var(--mute)}
-.tools{display:flex;gap:6px;flex-wrap:wrap}
-.tb{min-height:40px;border:3px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;padding:0 10px;font:600 13px 'Noto Sans Thai',sans-serif;box-shadow:3px 3px 0 var(--shadow)}
-.tb[aria-pressed=true]{background:var(--acc);color:#fff}
-.tb.pri{background:var(--hot);color:#fff}
-.tb:focus-visible{outline:3px dashed var(--hot);outline-offset:2px}
-body.editing .room{outline:4px dashed var(--warn);outline-offset:3px;cursor:pointer}
-body.editing .st,body.editing .prop.board{cursor:pointer}
-.redit{display:none;margin-left:6px;border:2px solid var(--line);background:#fff;color:#2a2233;font:600 12px 'Noto Sans Thai',sans-serif;padding:1px 8px;cursor:pointer;min-height:28px}
-body.editing .redit{display:inline-block}
+.toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--line);color:#fff;padding:8px 14px;border:3px solid var(--hot);z-index:50;font-size:14px;display:none;max-width:92vw}
+.toast.show{display:block}
+
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:10px}
+.kpis div{border:3px solid var(--line);padding:4px 8px;background:var(--bg)}.kpis b{display:block;font:700 18px Silkscreen,monospace}.kpis span{font-size:12px;color:var(--mute)}
+.kpis .hot b{color:var(--hot)}
+.mod{border:2px solid var(--line);background:var(--panel);padding:6px 8px;margin-bottom:6px}
+.mod summary{display:flex;align-items:center;gap:8px;color:var(--ink);list-style:none}
+.mod summary::-webkit-details-marker{display:none}
+.mod summary b{flex:1;font-size:14px}
+.mod ul{margin:6px 0 0;padding-left:18px;font-size:13.5px}
+.lv{font:700 10px Silkscreen,monospace;border:2px solid var(--line);padding:0 4px}
+.lv.A{background:#cdeedd;color:#14512c}.lv.P{background:#ffe6b8;color:#7a4a00}.lv.H{background:#ffd3cc;color:#8a1f10}
+.n{font:700 12px Silkscreen,monospace;min-width:2.2em;text-align:right}
+.n.late{color:var(--hot)}
+.golink{display:inline-flex;align-items:center;min-height:40px;padding:0 12px;border:3px solid var(--line);background:var(--panel);color:var(--ink);font-weight:600;text-decoration:none;box-shadow:3px 3px 0 var(--shadow)}
+.golink:focus-visible{outline:3px dashed var(--hot)}
+.dept{border-left:6px solid var(--acc);padding:4px 8px;margin:6px 0;background:var(--bg);font-size:13.5px}
+.prog{font-size:13px;color:var(--warn);font-weight:600;margin-top:6px}
+.who{display:flex;flex-wrap:wrap;gap:6px}
+.who label{display:flex;align-items:center;gap:6px;border:2px solid var(--line);background:var(--panel);padding:4px 8px;font-size:13.5px;color:var(--ink);font-weight:500;cursor:pointer}
+.who input{width:18px;height:18px;padding:0}
+.ho{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.ho select{width:auto;font-size:14px;padding:4px 6px;border-width:2px}
 .sw{display:flex;flex-wrap:wrap;gap:6px}
 .sw button{width:34px;height:34px;border:3px solid var(--line);cursor:pointer;padding:0}
 .sw button[aria-pressed=true]{outline:3px solid var(--hot);outline-offset:2px}
-.it{display:flex;align-items:center;gap:6px;border:2px solid var(--line);background:var(--panel);padding:4px 6px;margin-bottom:6px;font-size:14px}
-.it span{flex:1}.it select{width:auto;font-size:13px;padding:3px 4px;border-width:2px}
-.it button{min-width:34px;min-height:32px;border:2px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
-.it button:disabled{opacity:.35;cursor:default}
-.toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--line);color:#fff;padding:8px 14px;border:3px solid var(--hot);z-index:50;font-size:14px;display:none;max-width:92vw}
-.toast.show{display:block}
-@media(max-width:600px){.win{display:none}.stats{margin-left:0}.st{width:128px}.rooms{grid-template-columns:minmax(0,1fr)}.frm .row{grid-template-columns:minmax(0,1fr)}}
-@media(prefers-reduced-motion:reduce){.bob,.st.busy .fa,.st.busy .fb,.st.busy .mon::after,.alarm,.exc,.st.err .spr,.lamp::before{animation:none!important}.wk{transition:none}}
+@media(max-width:600px){.stats{margin-left:0}.frm .row{grid-template-columns:minmax(0,1fr)}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){.ag .bob,.ag.busy .fa,.ag.busy .fb,.exc,.ag.err,.ag.done .bob{animation:none!important}.ag{transition:none}}
 </style>
 </head>
 <body>
 <div class="app" id="app">
   <main>
     <header class="facade">
-      <div class="win" aria-hidden="true"></div>
-      <div class="sign"><h1>CONSULTANT OFFICE</h1><p>ทีมที่ปรึกษา AI · คลิกตัวละครเพื่อคุย/สั่งงาน · บอร์ดที่ Lobby = Activities</p></div>
+      <div class="sign"><h1>CONSULTANT OFFICE</h1><p>Mega Project แบบออฟฟิศมีชีวิต · 13 ห้อง เชื่อมด้วยทางเดิน</p></div>
       <div class="stats" id="stats"></div>
-      <div class="tools" id="tools">
+      <div class="tools">
         <button class="tb" id="sndbtn" type="button" aria-pressed="false">เสียง: ปิด</button>
         <button class="tb" id="editbtn" type="button" aria-pressed="false">แก้ layout</button>
         <button class="tb pri" id="lsave" type="button" hidden>บันทึก layout</button>
@@ -213,7 +192,15 @@ body.editing .redit{display:inline-block}
         <button class="tb" id="lreset" type="button" hidden>คืนค่าเริ่มต้น</button>
       </div>
     </header>
-    <div class="building" id="building"></div>
+    <div class="etools" id="etools" hidden>
+      <label>เครื่องมือ <select id="etool"><option value="place">วางของ</option><option value="erase">ลบของ</option><option value="move">ย้ายโต๊ะ agent</option></select></label>
+      <select id="efurn" aria-label="ของที่จะวาง"></select>
+      <span id="ehint">คลิกพื้นห้องเพื่อวาง · คลิกป้ายห้องเพื่อเปลี่ยนชื่อ/สีพื้น</span>
+    </div>
+    <div class="bar"><span id="status"></span><span class="sp"></span><span>คลิกตัวละคร = คุย/สั่งงาน · คลิกป้ายห้อง = ดูงานจริงของห้อง · บอร์ดใน Lobby = Activities</span>
+      <button class="tb" id="refresh" type="button">รีเฟรช</button></div>
+    <div class="banner" id="banner" hidden></div>
+    <div class="mapwrap"><div class="map" id="map"><canvas id="cv" aria-label="แผนผังออฟฟิศ"></canvas></div></div>
   </main>
   <aside class="panel" id="panel" aria-label="แผงด้านข้าง">
     <div class="ph"><div class="av" id="pav"></div><div><h2 id="pname"></h2><small id="psub"></small></div><span class="sp"></span>
@@ -232,53 +219,120 @@ const BODY=["....HHHH....","...HHHHHH...","..HHHHHHHH..","..HSSSSSSH..","..SSESS
 const LONG={3:".HHSSSSSSHH.",4:".HSSESSESSH.",5:".HSSSSSSSSH.",6:".HHSSMMSSHH."};
 const CAP={0:"............",1:"..KKKKKKKK..",2:".KKKKKKKKKK."};
 const GLASS={4:"..SGGSSGGS.."};
+const BOT={0:".....K......",1:".....K......",2:"..HHHHHHHH..",3:"..HSSSSSSH..",4:"..HSGSSGSH..",5:"..HSSSSSSH..",6:"..HSSMMSSH..",7:"...HHHHHH..."};
+const TYPING={9:"STTTTKKTTTTS",10:".TTTTKKTTTT.",11:"..TTTTTTTT.."};// arms up = typing frame
 const pal=(H,S,T,K,P)=>({H,S,T,K,P,E:"#1a1a1a",M:"#b8505a",B:"#1a1a1a",G:"#1a1a1a"});
 
-const DEFAULT_ROOMS=[
- {id:"lobby",floor:1,name:"LOBBY",sub:"ต้อนรับ · Activities",rw:"#9fd6cf",f1:"#d8cdb8",f2:"#c9bda6",wide:true,props:["plant","board","sofa"]},
- {id:"pmo",floor:2,name:"PMO",sub:"บริหารโครงการ",rw:"#f4c27a",f1:"#c99a62",f2:"#b98a55",props:["gantt"]},
- {id:"func",floor:2,name:"FUNCTIONAL",sub:"ERP / WMS",rw:"#9ed39a",f1:"#bfa27c",f2:"#ae916c",props:["plant"]},
- {id:"tech",floor:2,name:"TECHNICAL",sub:"Integration · Data",rw:"#a9b7e8",f1:"#8d8f9c",f2:"#7e808d",props:["rack"]},
- {id:"train",floor:2,name:"TRAINING & DOCS",sub:"อบรม · เอกสาร",rw:"#e7b0d0",f1:"#c99a62",f2:"#b98a55",props:["proj"]},
- {id:"meet",floor:3,name:"MEETING ROOM",sub:"ประชุม · MOM",rw:"#f2e08a",f1:"#9c7a5a",f2:"#8c6c4e",props:["table"]},
- {id:"work",floor:3,name:"WORKSHOP",sub:"Requirement · Fit-gap",rw:"#f5b38a",f1:"#c4ab88",f2:"#b39a78",props:["wb"]},
- {id:"war",floor:3,name:"WAR ROOM",sub:"Go-live · Hypercare",rw:"#f08a7e",f1:"#6e6a78",f2:"#615d6b",props:["alarm","screen"]}];
-const FLOORS={1:"ชั้น 1 · ส่วนกลาง",2:"ชั้น 2 · แผนก",3:"ชั้น 3 · ห้องตามประเภทงาน"};
-let ROOMS=DEFAULT_ROOMS.map(r=>({...r}));
+// ── Floor plan (tiles) ───────────────────────────────────────
+// 46×34: row A y1–8 · corridor y10–11 · row B y13–20 · corridor y22–23 · row C y25–32. Doors are 2 tiles at x+6,x+7 (and x+14,x+15 in wide rooms)
+const W=46,H=34;
+const ROOMDEF=[
+ {id:"pmo",      x:1, y:1, w:8, row:0,name:"PMO",          sub:"Project Delivery รายโปรเจกต์",f1:"#c99a62",f2:"#bb8c56"},
+ {id:"func",     x:10,y:1, w:8, row:0,name:"FUNCTIONAL",   sub:"ERP / WMS ออกแบบและทดสอบ",    f1:"#bfa27c",f2:"#b0936e"},
+ {id:"tech",     x:19,y:1, w:8, row:0,name:"TECHNICAL",    sub:"Integration · Extension",     f1:"#8d8f9c",f2:"#80828f"},
+ {id:"train",    x:28,y:1, w:8, row:0,name:"TRAIN & DOCS", sub:"อบรมและเอกสาร",              f1:"#c99a62",f2:"#bb8c56"},
+ {id:"presales", x:37,y:1, w:8, row:0,name:"PRE-SALES",    sub:"Proposal · Estimation",       f1:"#c7b3cf",f2:"#b9a5c1"},
+ {id:"lobby",    x:1, y:13,w:17,row:1,name:"LOBBY",        sub:"เลขา · Morning Brief · Capture",f1:"#d8cdb8",f2:"#cbbfa8"},
+ {id:"approvals",x:19,y:13,w:8, row:1,name:"APPROVAL",     sub:"ทุกอย่างที่ออกไปถึงคนอื่น",   f1:"#e0c9a6",f2:"#d2bb98"},
+ {id:"dashboard",x:28,y:13,w:8, row:1,name:"DASHBOARD",    sub:"ภาพรวมทุกโปรเจกต์",          f1:"#a9c4c0",f2:"#9bb6b2"},
+ {id:"meet",     x:37,y:13,w:8, row:1,name:"MEETING",      sub:"ประชุม · MOM",                f1:"#9c7a5a",f2:"#8f6e50",meet:1},
+ {id:"career",   x:1, y:25,w:8, row:2,name:"CAREER",       sub:"พัฒนาตัวเองและผลงาน",        f1:"#a9c4a0",f2:"#9bb692"},
+ {id:"personal", x:10,y:25,w:8, row:2,name:"PERSONAL",     sub:"ชีวิตส่วนตัว",                f1:"#e0c9a6",f2:"#d2bb98"},
+ {id:"work",     x:19,y:25,w:8, row:2,name:"WORKSHOP",     sub:"Requirement · Fit-gap",       f1:"#c4ab88",f2:"#b69d7a",meet:1},
+ {id:"war",      x:28,y:25,w:17,row:2,name:"WAR ROOM",     sub:"Go-live · Hypercare",         f1:"#6e6a78",f2:"#635f6d",meet:1}];
+ROOMDEF.forEach(r=>{r.h=8;r.dx=r.w===8?[r.x+6,r.x+7]:[r.x+6,r.x+7,r.x+14,r.x+15];r.dys=r.row===0?[r.y+r.h]:r.row===1?[r.y-1,r.y+r.h]:[r.y-1]});
+const OS_ROOMS=["lobby","dashboard","approvals","pmo","func","tech","train","presales","career","personal"];
+const HEX=/^#[0-9a-f]{6}$/i;
+const FLOORPAIRS=[["#c99a62","#bb8c56"],["#bfa27c","#b0936e"],["#8d8f9c","#80828f"],["#d8cdb8","#cbbfa8"],["#9c7a5a","#8f6e50"],["#c4ab88","#b69d7a"],
+ ["#6e6a78","#635f6d"],["#a9c4a0","#9bb692"],["#c7b3cf","#b9a5c1"],["#e0c9a6","#d2bb98"],["#a9c4c0","#9bb6b2"],["#b9c7e6","#abb9d8"]];
+
+// furniture catalogue: kind → [ชื่อ, w, h, fixed?]  (fixed = ใช้งานได้ ลบ/ย้ายไม่ได้)
+const CAT={plant:["ต้นไม้",1,1],sofa:["โซฟา",3,1],wb:["ไวท์บอร์ด",3,1],screens:["จอมอนิเตอร์",3,1],proj:["จอโปรเจกเตอร์",3,1],rack:["ตู้เซิร์ฟเวอร์",2,2],
+ gantt:["บอร์ด Gantt",2,2],shelf:["ชั้นหนังสือ",2,1],cooler:["ตู้น้ำ",1,1],printer:["เครื่องพิมพ์",2,1],coffee:["เครื่องชงกาแฟ",1,1],lamp:["โคมไฟ",1,1],
+ table:["โต๊ะประชุม",4,2,1],board:["บอร์ด Activities",2,2,1]};
+const FIXED=[{k:"board",x:16,y:14,act:1},{k:"table",x:40,y:17,room:"meet"},{k:"table",x:21,y:29,room:"work"},{k:"table",x:35,y:29,room:"war"}];
+const DEF_FURN=[{k:"gantt",x:7,y:1},{k:"plant",x:1,y:8},{k:"shelf",x:10,y:1},{k:"plant",x:17,y:1},{k:"plant",x:10,y:8},{k:"rack",x:25,y:1},{k:"cooler",x:19,y:8},
+ {k:"proj",x:31,y:1},{k:"wb",x:37,y:1},{k:"printer",x:43,y:7},{k:"sofa",x:1,y:19},{k:"coffee",x:17,y:18},{k:"plant",x:17,y:20},{k:"printer",x:19,y:19},
+ {k:"plant",x:19,y:13},{k:"screens",x:28,y:13},{k:"wb",x:37,y:20},{k:"shelf",x:1,y:25},{k:"lamp",x:8,y:32},{k:"sofa",x:10,y:31},{k:"plant",x:17,y:32},
+ {k:"wb",x:19,y:25},{k:"screens",x:36,y:25},{k:"lamp",x:28,y:32}];
 
 const AGENTS=[
- {id:"recept",room:"lobby",name:"คุณมิว",en:"RECEPTION",role:"ผู้ช่วยต้อนรับ",say:"ให้ช่วยหาใครคะ?",c:pal("#6b3a2a","#f3cfae","#1f8a8a","#fff","#2f4b5c"),hair:LONG,
-  sys:"คุณคือผู้ช่วยต้อนรับของออฟฟิศที่ปรึกษา ช่วยตอบคำถามทั่วไป และแนะนำว่าควรไปถามใคร: คุณพิม (PMO) วางแผน/risk/status, คุณเคน (Functional) process ERP/WMS, คุณต้น (Technical) integration/data/SQL, คุณฝน (Trainer) อบรม/UAT, คุณนิด (Doc) อีเมล/รายงาน, คุณโอ๊ต (Meeting) MOM/action items, คุณเจ (Workshop) requirement/fit-gap, คุณบอส (War Room) go-live/incident",
+ {id:"sec",room:"lobby",home:[3,15],name:"คุณแอน",en:"SECRETARY",role:"เลขา (รับคำสั่ง แจกงานแผนก รวมผล)",say:"สั่งงานได้เลยค่ะ",c:pal("#4a2a1a","#f3cfae","#c0574a","#fff","#2f2a3a"),hair:LONG,
+  sys:"คุณคือเลขาของ PM/Consultant ด้าน Infor ERP/WMS รับคำสั่งระดับ vision / mission / goal แล้วช่วยแตกเป็นงานให้แผนก PMO, Functional, Technical, Training & Docs, Pre-sales, Career, Personal บอกว่าใครทำอะไร ส่งอะไรกลับ และรวมผลเป็นรายงานเดียว",
+  ex:["ช่วยแตกงานจากเป้าหมายนี้ให้แผนก","สรุปว่าสัปดาห์นี้ควรโฟกัสอะไร"]},
+ {id:"recept",room:"lobby",home:[10,15],name:"คุณมิว",en:"RECEPTION",role:"ผู้ช่วยต้อนรับ",say:"ให้ช่วยหาใครคะ?",c:pal("#6b3a2a","#f3cfae","#1f8a8a","#fff","#2f4b5c"),hair:LONG,
+  sys:"คุณคือผู้ช่วยต้อนรับของออฟฟิศที่ปรึกษา ช่วยตอบคำถามทั่วไป และแนะนำว่าควรไปถามใคร: คุณแอน (เลขา) สั่งงานภาพใหญ่, คุณพิม (PMO) วางแผน/risk/status, คุณเคน (Functional) process ERP/WMS, คุณต้น (Technical) integration/data/SQL, คุณฝน (Trainer) อบรม/UAT, คุณนิด (Doc) อีเมล/รายงาน, คุณเบียร์ (Pre-sales) proposal/estimate, คุณภูมิ (Career) พัฒนาตัวเอง, คุณพลอย (Personal) เรื่องส่วนตัว, คุณกิ๊ฟ (Approval) ตรวจร่างก่อนส่ง, คุณดาว (Dashboard) ภาพรวม, คุณโอ๊ต (Meeting) MOM, คุณเจ (Workshop) requirement/fit-gap, คุณบอส (War Room) go-live/incident",
   ex:["เรื่องนี้ควรถามใคร?","สรุปว่าออฟฟิศนี้ช่วยอะไรได้บ้าง"]},
- {id:"pm",room:"pmo",name:"คุณพิม",en:"PROJECT MANAGER",role:"Project Manager",say:"วางแผนให้ไหม?",c:pal("#3b2416","#f1c9a5","#2f4b7c","#f4f1e8","#26324a"),hair:LONG,
+ {id:"cl",room:"lobby",home:[10,19],name:"Claude",en:"CLAUDE CODE",role:"Claude บนเครื่อง (โฟลเดอร์ local/)",say:"รอรอบถัดไป",bot:1,c:pal("#8a8f9c","#dfe3e8","#c96442","#f4f1e8","#3a3a46")},
+ {id:"pm",room:"pmo",home:[4,3],name:"คุณพิม",en:"PROJECT MANAGER",role:"Project Manager",say:"วางแผนให้ไหม?",c:pal("#3b2416","#f1c9a5","#2f4b7c","#f4f1e8","#26324a"),hair:LONG,
   sys:"คุณคือ Project Manager อาวุโสของบริษัทที่ปรึกษา ERP/WMS ช่วยเรื่องวางแผนโครงการ timeline, milestone, RAID (risk/issue), status report, stakeholder และ cutover/go-live planning",
   ex:["ร่าง status report รายสัปดาห์","ทำ risk register สำหรับ go-live","แผน cutover 2 สัปดาห์สุดท้าย"]},
- {id:"erp",room:"func",name:"คุณเคน",en:"ERP / WMS",role:"ERP/WMS Functional Consultant",say:"ถาม process ได้เลย",c:pal("#111","#e9b98f","#1f8a8a","#0f4f4f","#3d3d4a"),glass:true,
+ {id:"erp",room:"func",home:[13,3],name:"คุณเคน",en:"ERP / WMS",role:"ERP/WMS Functional Consultant",say:"ถาม process ได้เลย",c:pal("#111","#e9b98f","#1f8a8a","#0f4f4f","#3d3d4a"),glass:true,
   sys:"คุณคือ Functional Consultant ด้าน Infor ERP (CloudSuite Industrial/CSIE) และ Infor WMS ช่วยเรื่อง business process (P2P, O2C, Inventory, Production, Warehouse inbound/outbound/picking/wave), fit-gap, configuration และ best practice",
   ex:["อธิบาย flow outbound ใน WMS","ทำ fit-gap template","ตั้งค่า lot tracking ควรคิดอะไรบ้าง"]},
- {id:"tech",room:"tech",name:"คุณต้น",en:"TECHNICAL",role:"Technical Consultant",say:"integration มาเลย",c:pal("#5a3a22","#d9a27a","#3c3c46","#d4553b","#22222a"),
+ {id:"tech",room:"tech",home:[22,3],name:"คุณต้น",en:"TECHNICAL",role:"Technical Consultant",say:"integration มาเลย",c:pal("#5a3a22","#d9a27a","#3c3c46","#d4553b","#22222a"),
   sys:"คุณคือ Technical Consultant ด้าน ERP/WMS ช่วยเรื่อง integration (Infor ION, API, EDI), data migration, SQL, report, customization, interface spec และ troubleshooting",
   ex:["ร่าง interface spec","checklist data migration","SQL หายอดคงคลังตาม lot"]},
- {id:"train",room:"train",name:"คุณฝน",en:"TRAINER",role:"Trainer",say:"เตรียมคอร์สให้!",c:pal("#8a3b2a","#f3cfae","#e0a43a","#fff3d6","#4a3a6a"),hair:LONG,
+ {id:"train",room:"train",home:[30,4],name:"คุณฝน",en:"TRAINER",role:"Trainer",say:"เตรียมคอร์สให้!",c:pal("#8a3b2a","#f3cfae","#e0a43a","#fff3d6","#4a3a6a"),hair:LONG,
   sys:"คุณคือ Trainer ด้านระบบ ERP/WMS ช่วยออกแบบหลักสูตรอบรม (Super User / End User), training agenda, แบบฝึกหัด, UAT script, quiz และคู่มือผู้ใช้แบบทีละขั้นตอน",
   ex:["agenda อบรม Super User 2 วัน","UAT script งานรับสินค้า","quiz 10 ข้อหลังอบรม"]},
- {id:"doc",room:"train",name:"คุณนิด",en:"DOC WRITER",role:"Document / Report Writer",say:"ร่างเอกสารให้นะ",c:pal("#2a2a3a","#f0c7a0","#7a4ea0","#e8dcf5","#2e2a3a"),glass:true,
+ {id:"doc",room:"train",home:[34,4],name:"คุณนิด",en:"DOC WRITER",role:"Document / Report Writer",say:"ร่างเอกสารให้นะ",c:pal("#2a2a3a","#f0c7a0","#7a4ea0","#e8dcf5","#2e2a3a"),glass:true,
   sys:"คุณคือ Document/Report Writer ของทีมที่ปรึกษา ช่วยเขียนอีเมลลูกค้า, รายงาน, proposal, SOP และขัดเกลาภาษาไทย/อังกฤษให้เป็นมืออาชีพ",
   ex:["ร่างอีเมลขอเลื่อน UAT","แปลรายงานเป็นอังกฤษ","ทำ SOP จากขั้นตอนนี้"]},
- {id:"meet",room:"meet",name:"คุณโอ๊ต",en:"FACILITATOR",role:"Meeting Facilitator",say:"วางโน้ตประชุมมา",c:pal("#222","#e3ad86","#4a7a3a","#d8eccc","#2f3a2a"),cap:true,
+ {id:"sales",room:"presales",home:[40,4],name:"คุณเบียร์",en:"PRE-SALES",role:"Pre-sales Consultant",say:"มี RFP ใหม่ไหม?",c:pal("#2a1a12","#e9b98f","#2f6fd0","#dbe8ff","#2a2a3a"),
+  sys:"คุณคือ Pre-sales Consultant ด้าน Infor ERP/WMS ช่วยเรื่อง opportunity intake, estimation (man-day), proposal / SOW, assumptions & exclusions, demo script และช่วยคิด bid / no-bid",
+  ex:["โครง proposal WMS","checklist assumption ที่ควรใส่","demo script 1 ชั่วโมง"]},
+ {id:"appr",room:"approvals",home:[22,15],name:"คุณกิ๊ฟ",en:"APPROVAL",role:"เจ้าหน้าที่ Approval Queue",say:"มีอะไรรอตรวจไหม?",c:pal("#6a3a5a","#f3cfae","#d4553b","#fff0ea","#2f2a3a"),hair:LONG,
+  sys:"คุณคือผู้ตรวจทานงานก่อนส่งออก (อีเมล, PSR, MoM, timesheet, เอกสาร, ใบเบิก) ช่วยชี้จุดเสี่ยง ภาษา น้ำเสียง ข้อมูลที่ขาด และเสนอฉบับปรับปรุง โดยไม่ส่งอะไรออกเอง",
+  ex:["ตรวจอีเมลฉบับนี้ก่อนส่ง","ฉบับนี้น้ำเสียงแรงไปไหม"]},
+ {id:"dash",room:"dashboard",home:[30,16],name:"คุณดาว",en:"ANALYST",role:"Dashboard Analyst",say:"ดูภาพรวมกันไหม",c:pal("#1a1a2a","#e3ad86","#1f8a8a","#c8f0ec","#23303a"),glass:true,
+  sys:"คุณคือ Analyst ที่ดูภาพรวมทุกโปรเจกต์ ช่วยอ่านตัวเลข (งานเกินกำหนด, risk, ชั่วโมง, milestone) หาแนวโน้มและสิ่งที่ต้องรีบจัดการ และช่วยเขียนสรุปผู้บริหาร",
+  ex:["ช่วยเขียนสรุปผู้บริหารสั้นๆ","ควรดูตัวชี้วัดอะไรทุกสัปดาห์"]},
+ {id:"meet",room:"meet",home:[38,15],name:"คุณโอ๊ต",en:"FACILITATOR",role:"Meeting Facilitator",say:"วางโน้ตประชุมมา",c:pal("#222","#e3ad86","#4a7a3a","#d8eccc","#2f3a2a"),cap:true,
   sys:"คุณคือ Meeting Facilitator ช่วยเตรียม agenda, สรุป MOM จากโน้ตหรือ transcript, แยก decision / action item (ผู้รับผิดชอบ + กำหนดส่ง) / open issue ให้ชัด",
   ex:["สรุป MOM จากโน้ตนี้","ทำ agenda ประชุม steering committee","แยก action items จากข้อความนี้"]},
- {id:"ws",room:"work",name:"คุณเจ",en:"WORKSHOP",role:"Workshop Facilitator",say:"ออกแบบ workshop กัน",c:pal("#c98a2a","#f1c9a5","#d06a2a","#ffe3c8","#3a2e24"),
+ {id:"coach",room:"career",home:[4,27],name:"คุณภูมิ",en:"CAREER",role:"Career Coach",say:"วันนี้เรียนอะไรดี",c:pal("#2a1a12","#d9a27a","#4a7a3a","#e0f0c0","#2a2a24"),
+  sys:"คุณคือ Career Coach ของที่ปรึกษา ERP/WMS ช่วยวางแผนพัฒนาตัวเอง cert, learning plan, achievement log, อัปเดต profile/CV และ content (บทความ, ebook, post)",
+  ex:["แผนเรียน 3 เดือน","เขียน achievement จากงานนี้","ไอเดียโพสต์ LinkedIn"]},
+ {id:"life",room:"personal",home:[13,27],name:"คุณพลอย",en:"PERSONAL",role:"Personal Assistant",say:"มีอะไรให้ช่วยไหม",c:pal("#3a2216","#f3cfae","#e07a9a","#fff0f4","#3a2a3a"),hair:LONG,
+  sys:"คุณคือผู้ช่วยเรื่องส่วนตัว ช่วยจัดตาราง ครอบครัว/นัดหมาย, เตือนบิล, วางแผนทริป, งานส่วนตัว และร่างใบเบิกค่าใช้จ่าย โดยไม่ขอหรือเก็บเลขบัญชี รหัสผ่าน หรือข้อมูลการเงินละเอียด",
+  ex:["ช่วยวางแผนทริป 3 วัน","จัดลำดับงานส่วนตัวสัปดาห์นี้"]},
+ {id:"ws",room:"work",home:[25,26],name:"คุณเจ",en:"WORKSHOP",role:"Workshop Facilitator",say:"ออกแบบ workshop กัน",c:pal("#c98a2a","#f1c9a5","#d06a2a","#ffe3c8","#3a2e24"),
   sys:"คุณคือ Workshop Facilitator ด้าน ERP/WMS ช่วยออกแบบและดำเนิน requirement workshop, process mapping (AS-IS/TO-BE), รายการคำถามสำหรับ key user, fit-gap session และสรุปผล workshop",
   ex:["คำถาม workshop งาน inbound","แผน workshop TO-BE 3 วัน","template สรุปผล fit-gap"]},
- {id:"war",room:"war",name:"คุณบอส",en:"WAR ROOM",role:"Go-live / Hypercare Lead",say:"มีอะไรด่วน?",c:pal("#1a1a1a","#d9a27a","#8a2a2a","#ffd36b","#1f1f24"),cap:true,
+ {id:"war",room:"war",home:[30,27],name:"คุณบอส",en:"WAR ROOM",role:"Go-live / Hypercare Lead",say:"มีอะไรด่วน?",c:pal("#1a1a1a","#d9a27a","#8a2a2a","#ffd36b","#1f1f24"),cap:true,
   sys:"คุณคือ Go-live / Hypercare Lead ประจำ War Room ช่วย triage incident (severity, ผลกระทบ, workaround, ผู้รับผิดชอบ), cutover checklist, go/no-go criteria, การสื่อสารสถานะกับลูกค้าในช่วงวิกฤต",
   ex:["triage issue นี้ให้หน่อย","go/no-go checklist","ร่างข้อความแจ้ง incident ถึงลูกค้า"]}];
+const HOME0=Object.fromEntries(AGENTS.map(a=>[a.id,a.home.slice()]));
+const ROOM0=Object.fromEntries(AGENTS.map(a=>[a.id,a.room]));
+const HEAD={lobby:"sec",dashboard:"dash",approvals:"appr",pmo:"pm",func:"erp",tech:"tech",train:"train",presales:"sales",career:"coach",personal:"life",meet:"meet",work:"ws",war:"war"};
+const MEET_DEFAULT={meet:["pm","doc"],work:["erp","train"],war:["pm","tech"]};
 const COMMON="\n\nกติกา: ตอบเป็นภาษาไทยเว้นแต่ผู้ใช้เขียนภาษาอังกฤษ ตอบตรงประเด็น กระชับ ใช้ข้อย่อยเมื่อช่วยให้อ่านง่าย (ไม่ใช้ตาราง markdown) ถ้าคำถามไม่ชัดให้ถามกลับก่อน ห้ามเดา ห้ามแต่งตัวเลขหรือข้อเท็จจริงของลูกค้าเอง";
 const STATUS={todo:"ค้าง",inprog:"กำลังทำ",done:"เสร็จ"};
 
-const TYPING={9:"STTTTKKTTTTS",10:".TTTTKKTTTT.",11:"..TTTTTTTT.."};// arms up = typing frame
-const sprite=(a,frame,cls)=>{const rows=BODY.slice();for(const m of [a.hair,a.cap&&CAP,a.glass&&GLASS,frame==="b"&&TYPING])if(m)for(const k in m)rows[k]=m[k];
+// ── Mega Project modules (same as os.html) kind → [room, name, level] ──
+const MODS={inbox:["lobby","Inbox Triage","A"],capture:["lobby","Quick Capture","A"],brief:["lobby","Morning Brief","A"],directive:["lobby","คำสั่งเลขา","H"],
+ approval:["approvals","Approval Queue","H"],
+ project:["pmo","Project Registry","A"],raid:["pmo","RAID Log","A"],milestone:["pmo","Milestones","A"],followup:["pmo","Follow-up Tracker","P"],meeting:["pmo","Meeting Pack","P"],
+ cr:["pmo","Change Request","P"],stakeholder:["pmo","Stakeholder / RACI","P"],golive:["pmo","Go-live Readiness","A"],
+ fitgap:["func","Fit-Gap Log","P"],config:["func","Config Book","P"],uat:["func","UAT Scripts","P"],defect:["func","Defect Tracker","A"],case:["func","Support Cases","A"],
+ migration:["func","Data Migration","A"],solution:["func","Solution Library","A"],
+ interface:["tech","Interface Register","A"],extension:["tech","Extension Tracker","A"],env:["tech","Environment & Access","A"],techspec:["tech","Tech Spec Draft","P"],report:["tech","Report Requests","A"],
+ training:["train","Training Plan","P"],material:["train","Material Builder","P"],evaluation:["train","Evaluation","P"],doccontrol:["train","Document Control","A"],template:["train","Template Library","A"],
+ opp:["presales","Opportunity Intake","A"],estimate:["presales","Estimation Engine","P"],proposal:["presales","Proposal / SOW Draft","P"],assumption:["presales","Assumptions & Exclusions","P"],
+ demo:["presales","Demo Script","P"],bid:["presales","Bid Decision","H"],
+ achievement:["career","Achievement Log","A"],cert:["career","Skill & Cert Tracker","A"],learning:["career","Learning Plan","P"],profile:["career","Profile Sync","P"],content:["career","Content Pipeline","P"],
+ event:["personal","Family & Events","A"],bill:["personal","Bills & Reminders","A"],expense:["personal","Expense Claim","P"],ptask:["personal","Personal Tasks","A"],trip:["personal","Travel Planner","P"],
+ dtask:["lobby","งานแผนกจากเลขา","A"]};
+const LV={A:"อัตโนมัติ",P:"รออนุมัติ",H:"คนตัดสิน"};
+const CLOSED=new Set(["done","closed","paid","passed","won","lost","live","signed-off","reimbursed","validated","sent","published","final","approved","rejected","revoked","inactive","agreed","expired"]);
+const APPROVAL_TYPES={email:"อีเมล",psr:"PSR",mom:"MoM",timesheet:"Timesheet",doc:"เอกสาร",claim:"ใบเบิก"};
+const DEPTNAME={pmo:"PMO",func:"Functional",tech:"Technical",train:"Training & Docs",presales:"Pre-sales",career:"Career",personal:"Personal"};
+const isOpen=r=>!CLOSED.has(r.status);
+const recRoom=r=>r.kind==="dtask"?r.room:(MODS[r.kind]?MODS[r.kind][0]:r.room);
+
+// ── helpers ──────────────────────────────────────────────────
+const sprite=(a,frame,cls)=>{const rows=BODY.slice();for(const m of [a.hair,a.cap&&CAP,a.glass&&GLASS,a.bot&&BOT,frame==="b"&&TYPING])if(m)for(const k in m)rows[k]=m[k];
  let r="";rows.forEach((row,y)=>[...row].forEach((ch,x)=>{if(ch!==".")r+=`<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="${a.c[ch]||"#000"}"/>`}));
  return `<svg${cls?` class="${cls}"`:""} viewBox="0 0 12 16" shape-rendering="crispEdges" aria-hidden="true">${r}</svg>`};
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -286,200 +340,409 @@ const fmt=s=>esc(s).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").replace(/^#{1,4}\s*/gm
 const $=id=>document.getElementById(id);
 const agent=id=>AGENTS.find(a=>a.id===id);
 const room=id=>ROOMS.find(r=>r.id===id);
-const today=()=>new Date(Date.now()+7*36e5).toISOString().slice(0,10);
-function toast(t){const el=$("toast");el.textContent=t;el.classList.add("show");clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove("show"),3500)}
+const pad=n=>String(n).padStart(2,"0");
+const ymd=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
+const today=()=>ymd(new Date());
+const plusDays=n=>{const d=new Date();d.setDate(d.getDate()+n);return ymd(d)};
+const stamp=()=>{const d=new Date();return ymd(d)+" "+pad(d.getHours())+":"+pad(d.getMinutes())};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const RM=matchMedia("(prefers-reduced-motion: reduce)");
+function toast(t){const el=$("toast");el.textContent=t;el.classList.add("show");clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove("show"),3800)}
+
+// ── Layout: rooms (name, sub, floor), movable furniture, desks ─
+// L = {v:2, rooms:{id:{name,sub,f1,f2}}, furn:[{k,x,y}], homes:{agent:[x,y]}} saved as JSON via saveOfficeLayout
+let ROOMS=ROOMDEF.map(r=>({...r})),FURN=[],L=null,SAVED="";
+const G=[...Array(H)].map(()=>Array(W).fill(0)),RID=[...Array(H)].map(()=>Array(W).fill(null));
+ROOMDEF.forEach(r=>{for(let y=r.y;y<r.y+r.h;y++)for(let x=r.x;x<r.x+r.w;x++){G[y][x]=1;RID[y][x]=r.id}
+ r.dys.forEach(dy=>r.dx.forEach(dx=>{G[dy][dx]=3}))});
+for(const cy of [10,11,22,23])for(let x=1;x<W-1;x++)G[cy][x]=2;
+let BLK=new Set();
+const k2=(x,y)=>x+","+y;
+function defaultLayout(){return{v:2,rooms:Object.fromEntries(ROOMDEF.map(r=>[r.id,{name:r.name,sub:r.sub,f1:r.f1,f2:r.f2}])),
+ furn:DEF_FURN.map(f=>({...f})),homes:Object.fromEntries(AGENTS.map(a=>[a.id,HOME0[a.id].slice()]))}}
+function allFurn(l){return FIXED.map(f=>({...f,fixed:1})).concat(l.furn).map(f=>({...f,w:CAT[f.k][1],h:CAT[f.k][2]}))
+ .concat(AGENTS.map(a=>{const h=l.homes[a.id];return{k:"desk",x:h[0]-1,y:h[1]+1,w:3,h:1,agent:a.id,fixed:1}}))}
+// returns "" when the layout works: everything on room floor, nothing overlaps, every desk, door and meeting table reachable
+function checkLayout(l){const used=new Map(),fs=allFurn(l);
+ for(const a of AGENTS){const h=l.homes[a.id];if(!h||G[h[1]]?.[h[0]]!==1)return "ตำแหน่งของ "+a.name+" ไม่อยู่บนพื้นห้อง";used.set(k2(h[0],h[1]),a.name)}
+ for(const f of fs){const rid=RID[f.y]?.[f.x];
+  for(let y=f.y;y<f.y+f.h;y++)for(let x=f.x;x<f.x+f.w;x++){
+   if(G[y]?.[x]!==1||RID[y][x]!==rid)return (f.k==="desk"?"โต๊ะของ "+agent(f.agent).name:CAT[f.k][0])+" ต้องอยู่บนพื้นห้องเดียวกันทั้งชิ้น";
+   if(used.has(k2(x,y)))return (f.k==="desk"?"โต๊ะ":CAT[f.k][0])+" ทับ "+used.get(k2(x,y));used.set(k2(x,y),f.k==="desk"?"โต๊ะ":CAT[f.k][0])}}
+ const blk=new Set();fs.forEach(f=>{for(let y=f.y;y<f.y+f.h;y++)for(let x=f.x;x<f.x+f.w;x++)blk.add(k2(x,y))});
+ const ok=(x,y)=>x>=0&&y>=0&&x<W&&y<H&&G[y][x]>0&&!blk.has(k2(x,y));
+ const seen=new Set([k2(2,10)]),q=[[2,10]];
+ while(q.length){const c=q.shift();for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const n=[c[0]+dx,c[1]+dy];if(ok(...n)&&!seen.has(k2(...n))){seen.add(k2(...n));q.push(n)}}}
+ for(const a of AGENTS){const h=l.homes[a.id];if(!seen.has(k2(...h)))return a.name+" เดินออกจากโต๊ะไม่ได้";}
+ for(const r of ROOMDEF)for(const dy of r.dys)for(const dx of r.dx){const iy=dy<r.y?r.y:r.y+r.h-1;if(!seen.has(k2(dx,iy)))return "ประตูห้อง "+r.name+" ถูกขวาง"}
+ for(const t of FIXED.filter(f=>f.k==="table")){if(seatsOf(t,ok).filter(s=>seen.has(k2(...s))).length<6)return "ที่นั่งรอบโต๊ะประชุม "+t.room+" ถูกขวาง"}
+ return ""}
+function seatsOf(t,ok){const w=CAT.table[1],h=CAT.table[2],out=[];
+ for(let y=t.y-1;y<=t.y+h;y++)for(let x=t.x-1;x<=t.x+w;x++){const adj=(x>=t.x&&x<t.x+w)!==(y>=t.y&&y<t.y+h);if(adj&&ok(x,y))out.push([x,y])}return out}
+function cleanLayout(x){// trust nothing from storage
+ const d=defaultLayout();if(!x||x.v!==2)return d;
+ const l={v:2,rooms:{},furn:[],homes:{}};
+ for(const r of ROOMDEF){const s=(x.rooms||{})[r.id]||{},dd=d.rooms[r.id];
+  l.rooms[r.id]={name:String(s.name||dd.name).slice(0,16),sub:String(s.sub==null?dd.sub:s.sub).slice(0,40),f1:HEX.test(s.f1)?s.f1:dd.f1,f2:HEX.test(s.f2)?s.f2:dd.f2}}
+ for(const a of AGENTS){const h=(x.homes||{})[a.id];l.homes[a.id]=Array.isArray(h)&&Number.isInteger(h[0])&&Number.isInteger(h[1])?[h[0],h[1]]:HOME0[a.id].slice()}
+ if(checkLayout(l))l.homes=d.homes;
+ for(const f of (Array.isArray(x.furn)?x.furn:[]).slice(0,90)){if(!f||!CAT[f.k]||CAT[f.k][3]||!Number.isInteger(f.x)||!Number.isInteger(f.y))continue;
+  l.furn.push({k:f.k,x:f.x,y:f.y});if(checkLayout(l))l.furn.pop()}
+ return l}
+function applyLayout(next){L=cleanLayout(next);
+ ROOMS=ROOMDEF.map(r=>({...r,...L.rooms[r.id]}));
+ AGENTS.forEach(a=>{a.home=L.homes[a.id].slice();a.room=RID[a.home[1]][a.home[0]]||ROOM0[a.id]});
+ FURN=allFurn(L);BLK=new Set();FURN.forEach(f=>{for(let y=f.y;y<f.y+f.h;y++)for(let x=f.x;x<f.x+f.w;x++)BLK.add(k2(x,y))})}
+const walkable=(x,y)=>x>=0&&y>=0&&x<W&&y<H&&G[y][x]>0&&!BLK.has(k2(x,y));
+function bfs(from,goal){const prev=new Map([[k2(...from),null]]),q=[from];
+ while(q.length){const c=q.shift();if(c[0]===goal[0]&&c[1]===goal[1]){const path=[];let p=c;while(p&&k2(...p)!==k2(...from)){path.unshift(p);p=prev.get(k2(...p))}return path}
+  for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const n=[c[0]+dx,c[1]+dy];if(!walkable(...n)||prev.has(k2(...n)))continue;prev.set(k2(...n),c);q.push(n)}}
+ return null}
 
 // ── State ────────────────────────────────────────────────────
-const S={tasks:[],logs:[],chats:{},feed:[],busy:{},view:null,tab:"chat",fRoom:"",fStatus:"open"};
+const S={tasks:[],logs:[],chats:{},feed:[],recs:[],api:"loading",busy:{},view:null,tab:"chat",fRoom:"",fStatus:"open",apprTab:"pending",
+ t:24,pos:{},target:{},walking:{},qn:{},prev:null,own:new Set(),pick:null,updated:""};
+const Q={};
+function chain(id,fn){S.qn[id]=(S.qn[id]||0)+1;const p=(Q[id]||Promise.resolve()).then(fn).catch(e=>console.warn(e)).finally(()=>{S.qn[id]--});Q[id]=p;return p}
+const editing=()=>document.body.classList.contains("editing");
 
-// ── Building render ──────────────────────────────────────────
-// furniture catalogue: id → [ชื่อ, small?]
-const FURN={plant:["ต้นไม้"],sofa:["โซฟา"],table:["โต๊ะประชุม"],wb:["ไวท์บอร์ด"],screen:["จอมอนิเตอร์"],alarm:["ไฟเตือน",1],proj:["จอโปรเจกเตอร์"],
- rack:["ตู้เซิร์ฟเวอร์"],gantt:["บอร์ด Gantt"],shelf:["ชั้นหนังสือ"],cooler:["ตู้น้ำ",1],printer:["เครื่องพิมพ์"],coffee:["เครื่องชงกาแฟ",1],lamp:["โคมไฟ",1]};
-const WALLS=["#9fd6cf","#f4c27a","#9ed39a","#a9b7e8","#e7b0d0","#f2e08a","#f5b38a","#f08a7e","#d9d4ea","#b5e3f2"];
-const FLOORPAIRS=[["#c99a62","#b98a55"],["#bfa27c","#ae916c"],["#8d8f9c","#7e808d"],["#d8cdb8","#c9bda6"],["#9c7a5a","#8c6c4e"],["#c4ab88","#b39a78"],["#6e6a78","#615d6b"],["#a9c4a0","#98b38f"],["#c7b3cf","#b6a2be"],["#e0c9a6","#d1ba97"]];
-function station(a){return `<button class="st" type="button" data-agent="${a.id}" aria-label="คุยกับ ${a.name} ${a.role}">
- <span class="rug"></span><span class="bub" data-bub="${a.id}">${a.say}</span><span class="badge" data-badge="${a.id}"></span>
- <span class="spr"><span class="wk"><span class="fl"><span class="bob">${sprite(a,"a","fa")}${sprite(a,"b","fb")}</span></span></span><span class="exc">!</span></span>
- <span class="mon"></span><span class="mug"></span><span class="desk"></span><span class="tag"><b>${a.en}</b>${a.name}</span></button>`}
-function propHtml(p){
- if(p==="board")return `<button class="prop board" type="button" data-act="1" aria-label="เปิดบอร์ด Activities"><span class="pl cork">
-  <i style="left:8px;top:8px;background:#fff6a8"></i><i style="left:42px;top:12px;background:#a8e6ff"></i><i style="left:78px;top:6px;background:#ffc2d1"></i>
-  <i style="left:20px;top:44px;background:#c8f5c0"></i><i style="left:62px;top:46px;background:#fff6a8"></i></span><span class="pl ptxt">ACTIVITIES</span></button>`;
- if(!FURN[p])return "";return `<span class="prop${FURN[p][1]?" sm":""}" aria-hidden="true"><span class="pl ${p}"></span></span>`}
-// ── Layout (rooms, furniture, colours, seats) ───────────────
-// L.rooms[i].items = ordered tokens "agent:<id>" | "prop:<furniture>" | "board"
-const HEX=/^#[0-9a-f]{6}$/i,HOME=Object.fromEntries(AGENTS.map(a=>[a.id,a.room]));// original seats, for reset
-function defaultLayout(){return{v:1,rooms:DEFAULT_ROOMS.map(r=>{const props=r.props.filter(p=>p!=="alarm"&&p!=="board");
- const items=[...(r.props.includes("alarm")?["prop:alarm"]:[]),...props.slice(0,1).map(p=>"prop:"+p),...AGENTS.filter(a=>HOME[a.id]===r.id).map(a=>"agent:"+a.id),
-  ...(r.props.includes("board")?["board"]:[]),...props.slice(1).map(p=>"prop:"+p)];
- return{id:r.id,floor:r.floor,name:r.name,sub:r.sub,rw:r.rw,f1:r.f1,f2:r.f2,wide:!!r.wide,items}})}}
-function cleanLayout(x){// trust nothing from storage: unknown ids/colours dropped, every agent and the board placed exactly once
- const d=defaultLayout();if(!x||!Array.isArray(x.rooms))return d;
- const seen=new Set(),rooms=[];
- for(const def of d.rooms){const r=x.rooms.find(q=>q&&q.id===def.id)||def;
-  const items=(Array.isArray(r.items)?r.items:[]).filter(t=>{if(typeof t!=="string"||seen.has(t)&&!t.startsWith("prop:"))return false;
-   const ok=t==="board"||(t.startsWith("agent:")&&agent(t.slice(6)))||(t.startsWith("prop:")&&FURN[t.slice(5)]);if(ok)seen.add(t);return ok}).slice(0,14);
-  rooms.push({id:def.id,floor:[1,2,3].includes(+r.floor)?+r.floor:def.floor,name:String(r.name||def.name).slice(0,30),sub:String(r.sub==null?def.sub:r.sub).slice(0,40),
-   rw:HEX.test(r.rw)?r.rw:def.rw,f1:HEX.test(r.f1)?r.f1:def.f1,f2:HEX.test(r.f2)?r.f2:def.f2,wide:!!r.wide,items,_o:x.rooms.indexOf(r)})}
- rooms.sort((a,b)=>(a._o<0?99:a._o)-(b._o<0?99:b._o));rooms.forEach(r=>delete r._o);
- for(const a of AGENTS)if(!seen.has("agent:"+a.id))(rooms.find(r=>r.id===HOME[a.id])||rooms[0]).items.push("agent:"+a.id);
- if(!seen.has("board"))rooms.find(r=>r.id==="lobby").items.push("board");
- return{v:1,rooms}}
-let L=defaultLayout(),SAVED=JSON.stringify(L);
-function applyLayout(next){L=cleanLayout(next);ROOMS=L.rooms;
- for(const a of AGENTS){const r=ROOMS.find(q=>q.items.includes("agent:"+a.id));a.room=r?r.id:a.room}
- renderBuilding();renderCounts()}
-function renderBuilding(){
- $("building").innerHTML=[1,2,3].map(f=>{const rs=ROOMS.filter(r=>r.floor===f);if(!rs.length)return "";
-  return `<section class="floor"><h2 class="flabel">${FLOORS[f]}</h2><div class="rooms${rs.filter(r=>!r.wide).length===4?" two":""}">${
-  rs.map(r=>`<div class="room${r.wide?" wide":""}" data-room="${r.id}" style="--rw:${r.rw};--f1:${r.f1};--f2:${r.f2}">
-   <div class="rwall"><span class="rsign">${esc(r.name)}</span><span class="rsub">${esc(r.sub)}</span><button type="button" class="redit" data-redit="${r.id}">แก้ห้องนี้</button><span class="rcount" data-rcount="${r.id}">0 งาน</span></div>
-   <div class="stage">${r.items.map(t=>t==="board"?propHtml("board"):t.startsWith("agent:")?station(agent(t.slice(6))):propHtml(t.slice(5))).join("")}</div></div>`).join("")}</div></section>`}).join("");
- if(S.view&&S.view.type==="agent")document.querySelector(`.st[data-agent="${S.view.id}"]`)?.classList.add("on");
-}
-function renderCounts(){
- const open=S.tasks.filter(t=>t.status!=="done");
- AGENTS.forEach(a=>{const n=open.filter(t=>t.agent===a.id).length,b=document.querySelector(`[data-badge="${a.id}"]`);if(b){b.textContent=n;b.classList.toggle("show",n>0)}
-  document.querySelector(`.st[data-agent="${a.id}"]`)?.classList.toggle("wait",S.tasks.some(t=>t.agent===a.id&&t.status==="todo"))});
- ROOMS.forEach(r=>{const el=document.querySelector(`[data-rcount="${r.id}"]`);if(el)el.textContent=open.filter(t=>t.room===r.id).length+" งาน"});
- const wk=weekHours();
- $("stats").innerHTML=`<div class="stat hot"><b>${S.tasks.filter(t=>t.status==="todo").length}</b><span>งานค้าง</span></div>
-  <div class="stat warn"><b>${S.tasks.filter(t=>t.status==="inprog").length}</b><span>กำลังทำ</span></div>
-  <div class="stat ok"><b>${S.tasks.filter(t=>t.status==="done").length}</b><span>เสร็จ</span></div>
-  <div class="stat"><b>${wk.toFixed(1)}</b><span>ชม. สัปดาห์นี้</span></div>`;
- document.querySelectorAll(".st").forEach(s=>s.classList.toggle("busy",!!S.busy[s.dataset.agent]));
-}
-function weekHours(){const d=new Date(today()+"T00:00:00Z"),dow=(d.getUTCDay()+6)%7;d.setUTCDate(d.getUTCDate()-dow);const mon=d.toISOString().slice(0,10);
- return S.logs.filter(l=>String(l.date).slice(0,10)>=mon).reduce((s,l)=>s+(Number(l.hours)||0),0)}
+// ── Canvas: floors, walls, doors, furniture ──────────────────
+const DARK=matchMedia("(prefers-color-scheme: dark)");
+function draw(){const t=S.t,cv=$("cv"),c=cv.getContext("2d");cv.width=W*t;cv.height=H*t;c.imageSmoothingEnabled=false;
+ const o=Math.max(1,Math.round(t/12)),R=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h))};
+ const box=(x,y,w,h,fill,edge)=>{R(x,y,w,h,"#2a2233");R(x+o,y+o,w-2*o,h-2*o,fill);if(edge)R(x+o,y+o,w-2*o,Math.max(o,h*.22),edge)};
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){const g=G[y][x],px=x*t,py=y*t;
+  if(g===1){const r=room(RID[y][x]);R(px,py,t,t,y%2?r.f2:r.f1);R(px,py+t-o,t,o,"#0001")}
+  else if(g===2||g===3){R(px,py,t,t,(x+y)%2?"#d6cebd":"#cdc4b1");if(g===3){R(px,py,o*2,t,"#7a5a3b");R(px+t-o*2,py,o*2,t,"#7a5a3b")}}
+  else{R(px,py,t,t,"#2a2233");R(px,py,t,t*.35,"#4a3f58")}}
+ for(const cy of [10,22])R(t,(cy+.35)*t,(W-2)*t,1.3*t,"#b9605022");
+ for(const f of FURN){const x=f.x*t,y=f.y*t,w=f.w*t,h=f.h*t;
+  if(f.k==="desk"){box(x+o,y+t*.1,w-2*o,h*.8,"#8a5a3b","#a8714a");const mx=x+w/2-t*.42;box(mx,y-t*.25,t*.84,t*.55,f.agent==="cl"?"#c96442":"#1f8a8a");if(f.agent!=="cl")R(x+w-t*.6,y+t*.18,t*.28,t*.28,"#fff")}
+  else if(f.k==="table")box(x+o,y+o,w-2*o,h-2*o,"#8a5a3b","#a8714a");
+  else if(f.k==="plant"){box(x+t*.25,y+t*.5,t*.5,t*.48,"#b5562f");box(x+t*.08,y+t*.02,t*.84,t*.6,"#3f9a4a","#5cb866")}
+  else if(f.k==="sofa")box(x+o,y+t*.15,w-2*o,h*.8,"#5a6fb0","#7286c4");
+  else if(f.k==="rack"){box(x+t*.4,y,t*1.2,h,"#3a3a46");for(let i=0;i<6;i++)R(x+t*.6,y+t*.25+i*t*.28,t*.8,o*2,i%3?"#3c6":"#fc3")}
+  else if(f.k==="gantt"){box(x,y+t*.1,w,h*.85,"#fff");[["#1f8a8a",.1,.2,.8],["#d98a1e",.5,.4,.9],["#d4553b",.8,.6,.8],["#2e9a57",.4,.8,1]].forEach(([col,x0,yy,len])=>R(x+w*x0*.6,y+h*yy*.8,w*.35*len,t*.18,col))}
+  else if(f.k==="proj"){box(x,y,w,h*.9,"#f4f4f0");R(x+t*.4,y+t*.2,w*.45,h*.5,"#1f8a8a88")}
+  else if(f.k==="board"){box(x,y,w,h,"#c48a4a","#a06a33");["#fff6a8","#a8e6ff","#ffc2d1","#c8f5c0"].forEach((col,i)=>box(x+t*.2+(i%2)*t*.85,y+t*.45+Math.floor(i/2)*t*.7,t*.6,t*.5,col))}
+  else if(f.k==="wb"){box(x,y,w,h*.9,"#fdfdf8");R(x+t*.4,y+t*.3,w*.5,o*2,"#2f6fd0");R(x+t*.4,y+t*.55,w*.35,o*2,"#d0402f")}
+  else if(f.k==="screens"){for(let i=0;i<f.w;i++){box(x+i*t+o,y,t-2*o,h*.8,"#132");R(x+i*t+t*.25,y+t*.25,t*.5,o*2,"#3c6");R(x+i*t+t*.25,y+t*.45,t*.35,o*2,"#3c6")}R(x+w-t*.35,y-t*.1,t*.3,t*.22,"#d4553b")}
+  else if(f.k==="shelf"){box(x,y,w,h,"#7a4e2f");["#d4553b","#2f6fd0","#e0a43a","#2e9a57","#7a4ea0","#1f8a8a"].forEach((col,i)=>R(x+t*.2+i*t*.27,y+t*.2,t*.18,t*.6,col))}
+  else if(f.k==="cooler"){box(x+t*.2,y+t*.25,t*.6,t*.73,"#e8eef2");box(x+t*.28,y,t*.44,t*.32,"#8fd3f4")}
+  else if(f.k==="printer"){box(x+o,y+t*.3,w-2*o,h*.68,"#d7d7de","#b9b9c4");R(x+w*.25,y+t*.08,w*.5,t*.25,"#fff")}
+  else if(f.k==="coffee"){box(x+t*.15,y+t*.1,t*.7,t*.88,"#3a3a46");R(x+t*.25,y+t*.2,t*.5,t*.2,"#d4553b");R(x+t*.38,y+t*.62,t*.24,t*.24,"#fff")}
+  else if(f.k==="lamp"){R(x+t*.45,y+t*.3,t*.12,t*.7,"#2a2233");box(x+t*.15,y,t*.7,t*.38,"#ffd23f")}}
+ if(DARK.matches){c.fillStyle="rgba(12,8,28,.28)";c.fillRect(0,0,cv.width,cv.height)}}
 
-// ── Character states (idea from Pixel Agents) ───────────────
-const stEl=id=>document.querySelector(`.st[data-agent="${id}"]`);
-function say(id,text,ms=2200){const el=stEl(id),b=document.querySelector(`[data-bub="${id}"]`);if(!el||!b)return;b.textContent=text;el.classList.add("talk");
- clearTimeout(el._t);el._t=setTimeout(()=>{el.classList.remove("talk");b.textContent=agent(id).say},ms)}
-function celebrate(id,text){const el=stEl(id);if(!el)return;el.classList.remove("done");void el.offsetWidth;el.classList.add("done");say(id,text||"เสร็จแล้ว!",2400);
- setTimeout(()=>el.classList.remove("done"),2000)}
-function oops(id,text){const el=stEl(id);if(!el)return;el.classList.remove("err");void el.offsetWidth;el.classList.add("err");say(id,text||"อุ๊ย มีปัญหา",2400);setTimeout(()=>el.classList.remove("err"),1200)}
-const RM=matchMedia("(prefers-reduced-motion: reduce)");
-setInterval(()=>{// idle wander: a free character takes a few steps beside the desk
- if(RM.matches||document.hidden||document.body.classList.contains("editing"))return;
- const idle=AGENTS.filter(a=>!S.busy[a.id]&&!(S.view&&S.view.id===a.id));if(!idle.length)return;
- const a=idle[Math.floor(Math.random()*idle.length)],el=stEl(a.id);if(!el)return;
- const wk=el.querySelector(".wk"),fl=el.querySelector(".fl"),cur=+(wk.dataset.dx||0),dx=Math.random()<.35?0:Math.round((Math.random()*2-1)*30);
- if(dx===cur)return;fl.classList.toggle("flip",dx<cur);wk.dataset.dx=dx;wk.style.transform=`translateX(${dx}px)`;
- el.classList.add("walking");setTimeout(()=>el.classList.remove("walking"),1400)},2600);
+// ── DOM layer: room signs, hotspots, nameplates, characters ──
+function buildMap(){const m=$("map");
+ m.insertAdjacentHTML("beforeend",ROOMDEF.map(r=>`<button class="rs" type="button" data-sign="${r.id}"><b data-rname="${r.id}"></b><span data-rcount="${r.id}">0</span></button>`).join("")
+ +FIXED.map((f,i)=>`<button class="hs" type="button" data-fix="${i}" ${f.act?'data-act="1" aria-label="เปิดบอร์ด Activities"':`data-meetroom="${f.room}" aria-label="นัดประชุม"`}></button>`).join("")
+ +AGENTS.map(a=>`<span class="np" data-np="${a.id}">${esc(a.name)}</span>`).join("")
+ +AGENTS.map(a=>`<button class="ag" type="button" data-agent="${a.id}" aria-label="${esc(a.bot?"สถานะ Claude บนเครื่อง":"คุยกับ "+a.name+" "+a.role)}"><span class="bob">${sprite(a,"a","fa")}${sprite(a,"b","fb")}</span>
+  <span class="paper"></span><span class="exc">!</span><span class="badge" data-badge="${a.id}"></span><span class="bub" data-bub="${a.id}">${esc(a.say)}</span></button>`).join(""));
+ AGENTS.forEach(a=>S.pos[a.id]=a.home.slice())}
+function layoutDom(){const t=S.t;
+ ROOMS.forEach(r=>{const el=document.querySelector(`[data-sign="${r.id}"]`);const n=document.querySelector(`[data-rname="${r.id}"]`);n.textContent=r.name;
+  const sy=r.row===0?0:r.y-1,sw=(r.row===0?r.w:6)*t;Object.assign(el.style,{left:(r.x*t+2)+"px",top:(sy*t+t*.16)+"px",maxWidth:(sw-4)+"px"});
+  el.setAttribute("aria-label",(editing()?"แก้ห้อง ":"ดูงานของห้อง ")+r.name)});
+ FIXED.forEach((f,i)=>{const el=document.querySelector(`[data-fix="${i}"]`);Object.assign(el.style,{left:f.x*t+"px",top:f.y*t+"px",width:CAT[f.k][1]*t+"px",height:CAT[f.k][2]*t+"px"})});
+ AGENTS.forEach(a=>{const np=document.querySelector(`[data-np="${a.id}"]`);np.style.left=(a.home[0]*t+t/2)+"px";np.style.top=((a.home[1]+2)*t-t*.12)+"px";place(a.id)})}
+function layout(force){const wrap=document.querySelector(".mapwrap"),cs=getComputedStyle(wrap),avail=wrap.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight);
+ const t=Math.max(18,Math.min(36,Math.floor(avail/W)));if(!force&&t===S.t&&$("cv").width)return;S.t=t;
+ const m=$("map");m.classList.add("nojump");m.style.width=W*t+"px";m.style.height=H*t+"px";m.style.setProperty("--fs",Math.max(9,Math.round(t*.42))+"px");
+ draw();layoutDom();requestAnimationFrame(()=>m.classList.remove("nojump"))}
+function place(id){const t=S.t,[x,y]=S.pos[id],el=document.querySelector(`[data-agent="${id}"]`),w=t*1.15,h=t*1.53;
+ Object.assign(el.style,{width:w+"px",height:h+"px",left:(x*t+t/2-w/2)+"px",top:((y+1)*t-h-t*.1)+"px",zIndex:10+y});el.dataset.tile=x+","+y}
+
+// ── Walking ──────────────────────────────────────────────────
+const agEl=id=>document.querySelector(`.ag[data-agent="${id}"]`);
+const occupied=except=>new Set(AGENTS.filter(a=>a.id!==except).map(a=>k2(...(S.target[a.id]||S.pos[a.id]))));
+function freeNear(start,self,inRoom){const occ=occupied(self),seen=new Set([k2(...start)]),q=[start];
+ while(q.length){const c=q.shift();if(walkable(...c)&&!occ.has(k2(...c))&&(!inRoom||RID[c[1]][c[0]]===inRoom)&&!(c[0]===start[0]&&c[1]===start[1]))return c;
+  for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const n=[c[0]+dx,c[1]+dy];if(n[0]<0||n[1]<0||n[0]>=W||n[1]>=H||seen.has(k2(...n)))continue;seen.add(k2(...n));if(G[n[1]][n[0]]>0)q.push(n)}}
+ return null}
+async function walkTo(id,goal){if(!goal)return;S.target[id]=goal;const el=agEl(id);
+ if(RM.matches||editing()){S.pos[id]=goal.slice();place(id);delete S.target[id];return}
+ const path=bfs(S.pos[id],goal)||[];S.walking[id]=1;el.classList.add("walk");
+ for(const p of path){if(p[0]!==S.pos[id][0])el.classList.toggle("flip",p[0]<S.pos[id][0]);S.pos[id]=p;place(id);await sleep(90)}
+ el.classList.remove("walk");delete S.walking[id];delete S.target[id]}
+const goHome=id=>walkTo(id,agent(id).home.slice());
+function say(id,text,ms=2400){const el=agEl(id),b=document.querySelector(`[data-bub="${id}"]`);if(!el||!b)return;b.textContent=text;el.classList.add("talk");
+ clearTimeout(el._t);el._t=setTimeout(()=>{el.classList.remove("talk");b.textContent=S.busy[id]?"กำลังทำงาน…":agent(id).say},ms)}
+function setBusy(id,on){S.busy[id]=on;const el=agEl(id);if(!el)return;el.classList.toggle("busy",!!on);
+ if(!el.classList.contains("talk"))document.querySelector(`[data-bub="${id}"]`).textContent=on?"กำลังทำงาน…":agent(id).say}
+function celebrate(id,text){const el=agEl(id);if(!el)return;el.classList.remove("done");void el.offsetWidth;el.classList.add("done");say(id,text||"เสร็จแล้ว!",2600);setTimeout(()=>el.classList.remove("done"),2000)}
+function oops(id,text){const el=agEl(id);if(!el)return;el.classList.remove("err");void el.offsetWidth;el.classList.add("err");say(id,text||"อุ๊ย มีปัญหา",2600);setTimeout(()=>el.classList.remove("err"),1200)}
+// from walks next to each of `tos` in one trip (carrying a paper), they talk, then from walks home
+async function visit(from,tos,l1,l2){const el=agEl(from);tos=[].concat(tos).filter(t=>t&&t!==from&&agent(t));if(!tos.length)return;
+ el.classList.add("carry");
+ for(const to of tos){await walkTo(from,freeNear(S.pos[to],from));say(from,typeof l1==="function"?l1(to):l1,1700);await sleep(800);
+  say(to,typeof l2==="function"?l2(to):l2,1600);await sleep(900)}
+ el.classList.remove("carry");await goHome(from)}
+// idle wander: a free character strolls a few tiles inside its room, then goes back
+setInterval(()=>{if(RM.matches||document.hidden||editing()||S.noWander>0)return;
+ const idle=AGENTS.filter(a=>!S.busy[a.id]&&!S.walking[a.id]&&!S.qn[a.id]&&!(S.view&&S.view.id===a.id)&&!agEl(a.id).classList.contains("busy"));if(!idle.length)return;
+ const a=idle[Math.floor(Math.random()*idle.length)],h=a.home,occ=occupied(a.id),opts=[];
+ for(let dy=-3;dy<=3;dy++)for(let dx=-3;dx<=3;dx++){const x=h[0]+dx,y=h[1]+dy;if((dx||dy)&&walkable(x,y)&&RID[y]?.[x]===a.room&&!occ.has(k2(x,y)))opts.push([x,y])}
+ if(!opts.length)return;const g=opts[Math.floor(Math.random()*opts.length)];
+ chain(a.id,async()=>{await walkTo(a.id,g);await sleep(1800+Math.random()*2600);if(!editing())await goHome(a.id)})},3800);
 
 // ── Sound (optional, off by default) ─────────────────────────
 const SND={on:false,ctx:null};
 try{SND.on=localStorage.getItem("office-sound")==="1"}catch(e){}
 function sndBtn(){const b=$("sndbtn");b.textContent="เสียง: "+(SND.on?"เปิด":"ปิด");b.setAttribute("aria-pressed",SND.on)}
 function beep(kind){if(!SND.on)return;try{SND.ctx=SND.ctx||new (window.AudioContext||window.webkitAudioContext)();const c=SND.ctx,t0=c.currentTime;
- const seq={done:[523,659,784,1047],msg:[880,1175],err:[220,165],assign:[660]}[kind]||[660];
+ const seq={done:[523,659,784,1047],msg:[880,1175],err:[220,165],assign:[660],deliver:[587,880]}[kind]||[660];
  seq.forEach((f,i)=>{const o=c.createOscillator(),g=c.createGain();o.type="square";o.frequency.value=f;g.gain.setValueAtTime(.0001,t0+i*.09);
   g.gain.exponentialRampToValueAtTime(.06,t0+i*.09+.01);g.gain.exponentialRampToValueAtTime(.0001,t0+i*.09+.085);o.connect(g).connect(c.destination);o.start(t0+i*.09);o.stop(t0+i*.09+.09)})}catch(e){}}
 
-// ── Layout editor ────────────────────────────────────────────
-function setEditing(on){document.body.classList.toggle("editing",on);$("editbtn").setAttribute("aria-pressed",on);$("editbtn").textContent=on?"กำลังแก้ layout":"แก้ layout";
- ["lsave","lcancel","lreset"].forEach(id=>$(id).hidden=!on);
- if(on){AGENTS.forEach(a=>{const w=stEl(a.id)?.querySelector(".wk");if(w){w.dataset.dx=0;w.style.transform=""}});toast("โหมดแก้ layout: คลิกห้องที่ต้องการแก้")}
- else if(S.view&&S.view.type==="room")closePanel()}
-const dirty=()=>JSON.stringify(L)!==SAVED;
-function openRoomEdit(rid){S.view={type:"room",id:rid};document.querySelectorAll(".st").forEach(s=>s.classList.remove("on"));$("app").classList.add("open");renderPanel()}
-function renderRoomEdit(r){const sameFloor=ROOMS.filter(q=>q.floor===r.floor),idx=sameFloor.indexOf(r);
- const label=t=>t==="board"?"บอร์ด Activities":t.startsWith("agent:")?(a=>a.name+" · "+a.role)(agent(t.slice(6))):FURN[t.slice(5)][0];
- $("pbody").innerHTML=`<div class="frm">
-  <div class="row"><label>ชื่อห้อง<input data-rf="name" maxlength="30" value="${esc(r.name)}"></label><label>คำอธิบาย<input data-rf="sub" maxlength="40" value="${esc(r.sub)}"></label></div>
-  <div class="row"><label>ชั้น<select data-rf="floor">${[1,2,3].map(f=>`<option value="${f}"${r.floor===f?" selected":""}>${FLOORS[f]}</option>`).join("")}</select></label>
-   <label>ตำแหน่งในชั้น<span class="acts" style="margin:0"><button type="button" class="btn s" data-rmove="-1"${idx<=0?" disabled":""}>← ซ้าย</button><button type="button" class="btn s" data-rmove="1"${idx>=sameFloor.length-1?" disabled":""}>ขวา →</button>
-   <label style="display:flex;align-items:center;gap:6px;font-weight:500"><input type="checkbox" data-rf="wide" style="width:18px;height:18px;padding:0"${r.wide?" checked":""}> เต็มแถว</label></span></label></div>
-  <label>สีผนัง<div class="sw">${WALLS.map(c=>`<button type="button" data-rw="${c}" style="background:${c}" aria-label="สีผนัง ${c}" aria-pressed="${r.rw===c}"></button>`).join("")}</div></label>
-  <label>สีพื้น<div class="sw">${FLOORPAIRS.map((c,i)=>`<button type="button" data-rfl="${i}" style="background:repeating-linear-gradient(0deg,${c[0]} 0 6px,${c[1]} 6px 8px)" aria-label="สีพื้นแบบที่ ${i+1}" aria-pressed="${r.f1===c[0]}"></button>`).join("")}</div></label></div>
- <div class="sec">ของในห้อง (เรียงซ้าย → ขวา)</div>
- ${r.items.map((t,i)=>`<div class="it"><span>${esc(label(t))}</span>
-  <button type="button" data-imove="${i}:-1" aria-label="เลื่อนไปซ้าย"${i===0?" disabled":""}>←</button><button type="button" data-imove="${i}:1" aria-label="เลื่อนไปขวา"${i===r.items.length-1?" disabled":""}>→</button>
-  ${t.startsWith("prop:")?`<button type="button" data-idel="${i}" aria-label="เอาออก">✕</button>`:`<select data-ito="${i}" aria-label="ย้ายไปห้อง"><option value="">ย้ายไปห้อง…</option>${ROOMS.filter(q=>q!==r).map(q=>`<option value="${q.id}">${esc(q.name)}</option>`).join("")}</select>`}</div>`).join("")||'<p class="empty">ห้องว่าง</p>'}
- <div class="acts"><select id="addf" aria-label="เฟอร์นิเจอร์">${Object.entries(FURN).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join("")}</select><button type="button" class="btn s" data-iadd="1"${r.items.length>=14?" disabled":""}>+ เพิ่มเฟอร์นิเจอร์</button></div>
- <p class="empty" style="margin-top:12px">เห็นผลทันทีบนหน้าจอ แต่ต้องกด "บันทึก layout" ด้านบนจึงจะเก็บถาวร</p>`}
-function editRoom(fn){const r=ROOMS.find(q=>q.id===S.view.id);if(!r)return;fn(r);applyLayout(L);renderPanel()}
-async function saveLayout(){const b=$("lsave");b.disabled=true;const r=await gsPost("saveOfficeLayout",{layout:JSON.stringify(L)});b.disabled=false;
- if(r.ok){SAVED=JSON.stringify(L);toast("บันทึก layout แล้ว");beep("done");setEditing(false)}else toast(r.error||"บันทึก layout ไม่สำเร็จ")}
-
-// ── Data ─────────────────────────────────────────────────────
+// ── Mega Project data (same token + API as os.html) ──────────
+const tok=()=>{try{const v=localStorage.getItem("os.token");return v==null?"":JSON.parse(v)}catch(e){return ""}};
+const setTok=v=>{try{localStorage.setItem("os.token",JSON.stringify(v))}catch(e){}};
+const osGet=()=>gsGet("osrecords",{token:tok()});
+const osPost=(action,rec)=>gsPost(action,Object.assign({},rec,{token:tok()}));
+function apiState(a){return a&&a.ok&&Array.isArray(a.data)?"ok":a&&a.ok?"old":a&&/unauthorized/.test(a.error||"")?"auth":"down"}
 async function loadAll(){
- const [t,l,lay]=await Promise.all([gsGet("officetasks"),gsGet("officelogs"),gsGet("officelayout")]);
+ const [t,l,lay,os]=await Promise.all([gsGet("officetasks"),gsGet("officelogs"),gsGet("officelayout"),osGet()]);
  if(t.ok)S.tasks=t.data||[];if(l.ok)S.logs=l.data||[];
- if(lay.ok&&lay.data&&!document.body.classList.contains("editing")){applyLayout(lay.data);SAVED=JSON.stringify(L)}
- if(!t.ok||!l.ok)toast("โหลดข้อมูลจาก Google Sheet ไม่ได้ — ตรวจว่า deploy Apps Script เวอร์ชันใหม่แล้ว");
- renderCounts();if(S.view)renderPanel();
-}
-async function saveTask(t){const r=await gsPost("saveOfficeTask",t);if(!r.ok||!r.id){toast("บันทึกงานไม่สำเร็จ");return null}
- t.id=r.id;const i=S.tasks.findIndex(x=>x.id===t.id);if(i>=0)S.tasks[i]=t;else S.tasks.push(t);renderCounts();return t}
+ if(lay.ok&&lay.data&&!editing()){applyLayout(lay.data);SAVED=JSON.stringify(L);AGENTS.forEach(a=>{if(!S.walking[a.id]&&!S.qn[a.id])S.pos[a.id]=a.home.slice()});layout(true)}
+ S.api=apiState(os);if(S.api==="ok"){S.recs=os.data;S.prev=new Map(S.recs.map(r=>[r.id,r.status]))}
+ if(!t.ok||!l.ok)toast("โหลดข้อมูล Office จาก Google Sheet ไม่ได้");
+ S.updated=stamp();renderAll()}
+// re-read Mega Project records; anything new or moved since last time becomes a walk across the office
+async function refresh(){const a=await osGet();const st=apiState(a);S.api=st;
+ if(st==="ok"){const old=S.prev;S.recs=a.data;S.prev=new Map(S.recs.map(r=>[r.id,r.status]));if(old)animateChanges(old)}
+ S.updated=stamp();renderAll();return st==="ok"}
+async function poll(){if(document.hidden||editing())return;await refresh();const t=await gsGet("officetasks");if(t.ok){S.tasks=t.data||[];renderCounts()}}
+async function save(rec){if(S.api!=="ok"){toast("ยังบันทึกไม่ได้: ต้องต่อ Mega Project ได้ก่อน (ดูแถบสถานะด้านบน)");return null}
+ const r=await osPost("saveOsRecord",rec);if(!r||!r.ok){toast("บันทึกไม่สำเร็จ"+(r&&r.error?": "+r.error:""));return null}
+ const i=S.recs.findIndex(x=>x.id===r.id);const full=Object.assign({},i>=0?S.recs[i]:{created:stamp(),source:"web"},rec,{id:r.id,updated:stamp()});
+ if(i>=0)S.recs[i]=full;else S.recs.push(full);S.own.add(r.id);if(S.prev)S.prev.set(r.id,full.status);renderAll();return full}
+async function assist(task,extra,who,label){if(S.api!=="ok"){toast("AI สำรองใช้ไม่ได้: ต้องต่อ Mega Project ได้ก่อน");return null}
+ const key="as:"+task;if(S.busy[key])return null;S.busy[key]=label||"กำลังทำ…";setBusy(who,true);renderPanel();
+ const r=await osPost("osAssist",Object.assign({task},extra||{}));
+ delete S.busy[key];setBusy(who,false);
+ if(!r||!r.ok){toast("AI สำรอง: "+((r&&r.error)||"ไม่สำเร็จ"));oops(who);beep("err");renderPanel();return null}
+ await refresh();return r}
+
+// ── data changes → movement ──────────────────────────────────
+const modName=r=>r.kind==="dtask"?"งานจากเลขา":MODS[r.kind]?MODS[r.kind][1]:r.kind;
+const short=s=>{s=String(s||"");return s.length>28?s.slice(0,27)+"…":s};
+function animateChanges(old){
+ const trips=new Map(),solo=[];let extra=0,n=0;
+ const trip=(from,to,line)=>{if(!trips.has(from))trips.set(from,new Map());const m=trips.get(from);if(!m.has(to))m.set(to,line)};
+ for(const r of S.recs){const was=old.get(r.id);if(S.own.has(r.id)&&was===r.status)continue;
+  if(was===r.status)continue;
+  if(++n>10){extra++;continue}
+  const courier=r.source==="claude"?"cl":"sec",rid=recRoom(r),head=HEAD[rid]||"sec";
+  if(was===undefined){// new record
+   if(S.own.has(r.id))continue;
+   if(r.kind==="dtask")trip("sec",HEAD[r.room]||"sec","งาน: "+short(r.title));
+   else if(r.kind==="directive")solo.push(()=>say("sec","ได้รับคำสั่งใหม่: "+short(r.title),3200));
+   else if(r.kind==="approval")trip(courier,"appr","ขออนุมัติ "+(APPROVAL_TYPES[r.type]||"")+": "+short(r.title));
+   else if(courier===head)solo.push(()=>say(head,"+ "+modName(r)+": "+short(r.title),3000));
+   else trip(courier,head,"+ "+modName(r)+": "+short(r.title));
+  }else{// status changed
+   if(r.kind==="dtask"&&r.status==="done"){const h=HEAD[r.room];if(h)solo.push(()=>chain(h,()=>visit(h,"sec","ส่งผล: "+short(r.title),"ขอบคุณค่ะ")))}
+   else if(r.kind==="dtask"&&r.status==="working"){const h=HEAD[r.room];if(h)solo.push(()=>say(h,"เริ่มทำ: "+short(r.title)))}
+   else if(r.kind==="directive"&&r.status==="done")solo.push(()=>{celebrate("sec","รวมผลเสร็จแล้ว: "+short(r.title));beep("done")});
+   else if(r.kind==="approval"&&r.status==="done")solo.push(()=>{celebrate(r.source==="claude"?"cl":"appr","ทำต่อแล้ว: "+short(r.title))});
+   else if(r.kind==="approval")solo.push(()=>say("appr",(r.status==="approved"?"อนุมัติแล้ว: ":r.status==="rejected"?"ไม่อนุมัติ: ":"สถานะ "+r.status+": ")+short(r.title)));
+   else if(!isOpen(r))solo.push(()=>celebrate(head,"ปิดแล้ว: "+short(r.title)));
+   else solo.push(()=>say(head,modName(r)+" → "+r.status));
+  }}
+ if(editing())return;
+ for(const [from,m] of trips)chain(from,()=>visit(from,[...m.keys()],to=>m.get(to),to=>to==="appr"?"รับเรื่องแล้ว":"รับทราบ"));
+ solo.forEach(f=>f());
+ if(trips.size||solo.length)beep("deliver");
+ if(extra)toast(`มีความเคลื่อนไหวอีก ${extra} รายการ ดูได้ในแต่ละห้อง`)}
+
+// ── Counts, waiting signs, status strip ──────────────────────
+const lastClaude=()=>{let t="";S.recs.forEach(r=>{if(r.source==="claude"&&String(r.updated)>t)t=String(r.updated)});return t};
+const late=r=>isOpen(r)&&r.due&&String(r.due).slice(0,10)<=today();
+const roomRecs=rid=>S.recs.filter(r=>recRoom(r)===rid&&!["brief"].includes(r.kind));
+function roomCount(rid){const ot=S.tasks.filter(t=>t.room===rid&&t.status!=="done").length;
+ if(rid==="approvals")return{n:S.recs.filter(r=>r.kind==="approval"&&r.status==="pending").length,late:0};
+ if(rid==="dashboard"){const l=S.recs.filter(r=>late(r)&&!["brief","capture","approval","directive","dtask"].includes(r.kind)).length;return{n:l,late:l}}
+ const rs=roomRecs(rid).filter(r=>isOpen(r)&&r.kind!=="project");return{n:rs.length+ot,late:rs.filter(late).length}}
+function weekHours(){const d=new Date();d.setDate(d.getDate()-((d.getDay()+6)%7));const mon=ymd(d);
+ return S.logs.filter(l=>String(l.date).slice(0,10)>=mon).reduce((s,l)=>s+(Number(l.hours)||0),0)}
+function renderCounts(){const ok=S.api==="ok";
+ ROOMS.forEach(r=>{const c=roomCount(r.id),el=document.querySelector(`[data-rcount="${r.id}"]`);el.textContent=c.n;el.classList.toggle("late",c.late>0)});
+ const lateAll=S.recs.filter(r=>late(r)&&!["brief","capture","approval","directive","dtask"].includes(r.kind)).length;
+ const pend=S.recs.filter(r=>r.kind==="approval"&&r.status==="pending").length;
+ const open=S.recs.filter(r=>isOpen(r)&&!["brief","approval","directive","dtask","project"].includes(r.kind)).length+S.tasks.filter(t=>t.status!=="done").length;
+ $("stats").innerHTML=`<div class="stat hot"><b>${ok?lateAll:"–"}</b><span>เกินกำหนด</span></div><div class="stat warn"><b>${ok?pend:"–"}</b><span>รออนุมัติ</span></div>
+  <div class="stat"><b>${open}</b><span>งานเปิดทั้งหมด</span></div><div class="stat ok"><b>${weekHours().toFixed(1)}</b><span>ชม. สัปดาห์นี้</span></div>`;
+ AGENTS.forEach(a=>{const b=document.querySelector(`[data-badge="${a.id}"]`),n=S.tasks.filter(t=>t.agent===a.id&&t.status!=="done").length;b.textContent=n;b.classList.toggle("show",n>0);
+  let w=S.tasks.some(t=>t.agent===a.id&&t.status==="todo");
+  const rid=Object.keys(HEAD).find(k=>HEAD[k]===a.id);
+  if(ok&&rid){if(a.id==="appr")w=w||pend>0;else if(a.id==="sec")w=w||S.recs.some(r=>(r.kind==="directive"&&r.status==="new")||(r.kind==="capture"&&isOpen(r)));
+   else if(OS_ROOMS.includes(rid))w=w||roomRecs(rid).some(late)}
+  agEl(a.id).classList.toggle("wait",w)});
+ // Claude บนเครื่อง: typing when it wrote something in the last 15 min
+ const lc=lastClaude(),cl=agent("cl");let hrs=null;if(lc)hrs=(Date.now()-new Date(lc.replace(" ","T")).getTime())/36e5;
+ cl.say=!lc?"ยังไม่เคยทำงาน":hrs<0.25?"กำลังทำงาน (ล่าสุด "+lc.slice(11)+")":hrs>24?"ไม่ได้ทำงาน "+Math.floor(hrs)+" ชม.":"ทำงานล่าสุด "+lc.slice(5);
+ if(!S.busy.cl)setBusy("cl",false);agEl("cl").classList.toggle("busy",!!(hrs!==null&&hrs<0.25)||!!S.busy.cl)}
+function renderStatus(){const t=lastClaude();
+ const api=S.api==="ok"?'<span class="st ok">Mega Project: เชื่อมแล้ว</span>':S.api==="auth"?'<span class="st bad">ต้องใส่ OS token</span>':S.api==="old"?'<span class="st bad">Apps Script เวอร์ชันเก่า</span>':S.api==="down"?'<span class="st bad">ต่อ Apps Script ไม่ได้</span>':'<span class="st">กำลังโหลด…</span>';
+ const cl=!t?'<span class="st warn">Claude บนเครื่อง: ยังไม่เคยทำงาน</span>':`<span class="st ok">Claude บนเครื่อง ล่าสุด ${esc(t)}</span>`;
+ $("status").innerHTML=api+" "+cl+` <span class="st">อัปเดต ${esc(S.updated.slice(11)||"–")}</span>`;
+ const b=$("banner");
+ if(S.api==="auth"){b.hidden=false;b.innerHTML='ต้องใส่ OS token (ค่าเดียวกับ OS_TOKEN ใน Script Properties และที่ใช้ในหน้า Mega Project) ระบบจำไว้ในเครื่องนี้<form id="tokform"><input id="tokin" type="password" autocomplete="off" aria-label="OS token"><button class="btn" type="submit">ใช้ token นี้</button></form>'}
+ else if(S.api==="old"){b.hidden=false;b.textContent="Apps Script ยังเป็นเวอร์ชันเก่า: วาง google-apps-script/Code.gs ล่าสุด → Deploy → Manage deployments → Edit → New version แล้วรีเฟรช ตอนนี้ใช้ได้แค่แชทและงาน Office"}
+ else if(S.api==="down"){b.hidden=false;b.textContent="ต่อ Apps Script ไม่ได้ ตรวจอินเทอร์เน็ตหรือ GS_URL ใน config.js ตอนนี้ตัวละครยังเดินเล่นได้ แต่ไม่มีข้อมูลจริง"}
+ else b.hidden=true}
+function renderAll(){renderCounts();renderStatus();if(S.view&&!panelBusyTyping())renderPanel()}
+// don't redraw the panel under the user's fingers while they type
+const panelBusyTyping=()=>{const a=document.activeElement;return a&&$("panel").contains(a)&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&a.value}
 
 // ── Panel ────────────────────────────────────────────────────
-function openAgent(id){S.view={type:"agent",id};S.tab="chat";
- document.querySelectorAll(".st").forEach(s=>s.classList.toggle("on",s.dataset.agent===id));
- $("app").classList.add("open");renderPanel();
+function mark(id){document.querySelectorAll(".ag").forEach(s=>s.classList.toggle("on",s.dataset.agent===id))}
+function openPanel(view,tab){S.view=view;S.tab=tab;mark(view.type==="agent"?view.id:null);$("app").classList.add("open");renderPanel();layout()}
+function openAgent(id){if(id==="cl"){openPanel({type:"claude",id},"");return}openPanel({type:"agent",id},"chat");
  if(!S.chats[id]){S.chats[id]=null;gsGet("officechat",{agent:id}).then(r=>{S.chats[id]=r.ok?r.data||[]:[];if(!r.ok)toast("โหลดประวัติแชทไม่ได้");if(S.view&&S.view.id===id)renderPanel()})}}
-function openAct(){S.view={type:"act"};S.tab="tasks";document.querySelectorAll(".st").forEach(s=>s.classList.remove("on"));$("app").classList.add("open");renderPanel();
- gsGet("officechat").then(r=>{if(r.ok){S.feed=r.data||[];if(S.view&&S.view.type==="act"&&S.tab==="feed")renderPanel()}})}
-function closePanel(){S.view=null;$("app").classList.remove("open");document.querySelectorAll(".st").forEach(s=>s.classList.remove("on"))}
+function openAct(){openPanel({type:"act"},"tasks");refreshFeed()}
+function openRoom(rid){if(editing()){openPanel({type:"redit",id:rid},"");return}
+ const r=room(rid);openPanel({type:"room",id:rid},r.meet?"meet":rid==="lobby"?"sec":rid==="approvals"?"pending":"work")}
+function refreshFeed(){gsGet("officechat").then(r=>{if(r.ok){S.feed=r.data||[];if(S.view&&S.view.type==="act"&&S.tab==="feed")renderPanel()}})}
+function closePanel(){S.view=null;$("app").classList.remove("open");mark(null);layout()}
 function setTabs(list){$("ptabs").innerHTML=list.map(([k,t])=>`<button class="tab" role="tab" type="button" data-tab="${k}" aria-selected="${S.tab===k}">${t}</button>`).join("")}
+const goLink=(rid,label)=>`<p style="margin:12px 0 0"><a class="golink" href="os.html#${rid}">${esc(label||"จัดการใน Mega Project →")}</a></p>`;
+const needApi=()=>S.api==="ok"?"":`<p class="empty">ยังไม่ได้เชื่อม Mega Project (${S.api==="auth"?"ต้องใส่ OS token ที่แถบด้านบน":S.api==="old"?"Apps Script เวอร์ชันเก่า":"ต่อไม่ได้"}) ส่วนนี้จะแสดงเมื่อเชื่อมได้</p>`;
 
-function renderPanel(){const v=S.view;if(!v)return;
+function renderPanel(){const v=S.view;if(!v)return;$("compose").hidden=true;$("ptabs").innerHTML="";
  if(v.type==="agent"){const a=agent(v.id),r=room(a.room),mine=S.tasks.filter(t=>t.agent===a.id);
   $("pav").innerHTML=sprite(a);$("pname").textContent=a.name;$("psub").textContent=a.role+" · "+r.name;
   setTabs([["chat","แชท"],["tasks",`งานที่มอบหมาย (${mine.filter(t=>t.status!=="done").length})`]]);
-  $("compose").hidden=S.tab!=="chat";
-  S.tab==="chat"?renderChat(a):renderAgentTasks(a,mine);
- }else if(v.type==="room"){const r=ROOMS.find(q=>q.id===v.id);
-  $("pav").innerHTML="";$("pname").textContent="แก้ห้อง: "+r.name;$("psub").textContent=FLOORS[r.floor]+" · ของ "+r.items.length+" ชิ้น";$("ptabs").innerHTML="";$("compose").hidden=true;renderRoomEdit(r);
- }else{
-  $("pav").innerHTML="";$("pname").textContent="Activities";$("psub").textContent="งาน · Log การทำงาน · แชทล่าสุด";
-  setTabs([["tasks","งานทั้งหมด"],["log","Log การทำงาน"],["feed","แชทล่าสุด"]]);$("compose").hidden=true;
-  S.tab==="tasks"?renderAllTasks():S.tab==="log"?renderLog():renderFeed();
- }}
+  $("compose").hidden=S.tab!=="chat";S.tab==="chat"?renderChat(a):renderAgentTasks(a,mine)}
+ else if(v.type==="claude")renderClaude();
+ else if(v.type==="act"){$("pav").innerHTML="";$("pname").textContent="Activities";$("psub").textContent="งาน Office · Log การทำงาน · แชทล่าสุด";
+  setTabs([["tasks","งานทั้งหมด"],["log","Log การทำงาน"],["feed","แชทล่าสุด"]]);
+  S.tab==="tasks"?renderAllTasks():S.tab==="log"?renderLog():renderFeed()}
+ else if(v.type==="redit")renderRoomEdit(room(v.id));
+ else renderRoom(room(v.id))}
 
+function renderRoom(r){const h=agent(HEAD[r.id]);$("pav").innerHTML=sprite(h);$("pname").textContent=r.name;$("psub").textContent=r.sub+" · "+h.name;
+ const b=$("pbody");
+ if(r.meet){const list=S.tasks.filter(t=>t.room===r.id);setTabs([["meet","นัดประชุม"],["hist",`งานของห้องนี้ (${list.length})`]]);
+  b.innerHTML=S.tab==="meet"?meetForm(r,h):(list.length?list.slice().reverse().map(t=>taskCard(t,true)).join(""):'<p class="empty">ยังไม่มีงานหรือการประชุมในห้องนี้</p>');return}
+ if(r.id==="lobby"){setTabs([["sec","สั่งงานเลขา"],["cap","Brief · Capture · Inbox"]]);b.innerHTML=needApi()||(S.tab==="sec"?lobbySec():lobbyCap())+goLink("lobby");return}
+ if(r.id==="approvals"){const all=S.recs.filter(x=>x.kind==="approval");
+  setTabs([["pending",`รออนุมัติ (${all.filter(x=>x.status==="pending").length})`],["approved","อนุมัติแล้ว"],["closed","ปิดแล้ว"]]);b.innerHTML=needApi()||approvalList(all)+goLink("approvals");return}
+ if(r.id==="dashboard"){b.innerHTML=needApi()||dashView()+goLink("dashboard","เปิด Dashboard เต็ม (กราฟ · รายงาน) →");return}
+ // department rooms: every module of this room with live counts, work from the secretary, office tasks
+ const ot=S.tasks.filter(t=>t.room===r.id&&t.status!=="done");
+ const mods=Object.entries(MODS).filter(([k,m])=>m[0]===r.id);
+ const dt=S.recs.filter(x=>x.kind==="dtask"&&x.room===r.id).sort((a,c)=>String(c.created).localeCompare(String(a.created)));
+ b.innerHTML=needApi()+(dt.length?`<div class="sec">งานจากเลขา</div>${dt.slice(0,6).map(p=>`<div class="dept"><b>${esc(p.title)}</b> <span class="pill${p.status==="done"?" done":p.status==="working"?" inprog":" todo"}">${esc(p.status)}</span>${p.result?`<details><summary>ผลงาน</summary><div class="res">${fmt(p.result)}</div></details>`:""}</div>`).join("")}`:"")
+  +`<div class="sec">Module ของห้องนี้ (${mods.length})</div>`+mods.map(([k,m])=>{const rs=S.recs.filter(x=>x.kind===k&&isOpen(x)),lt=rs.filter(late);
+   return `<details class="mod"><summary><span class="lv ${m[2]}" title="${LV[m[2]]}">${m[2]}</span><b>${esc(m[1])}</b><span class="n${lt.length?" late":""}" title="เกินกำหนด">${lt.length?lt.length+"!":""}</span><span class="n">${rs.length}</span></summary>
+    ${rs.length?`<ul>${rs.sort((a,c)=>String(a.due||"9").localeCompare(String(c.due||"9"))).slice(0,8).map(x=>`<li>${esc(x.title)}<span class="meta" style="display:inline"> · ${esc(x.status)}${x.project?" · "+esc(x.project):""}${x.due?" · "+esc(String(x.due).slice(0,10)):""}</span></li>`).join("")}</ul>${rs.length>8?`<p class="meta">และอีก ${rs.length-8} รายการ</p>`:""}`:'<p class="meta">ไม่มีรายการเปิดอยู่</p>'}</details>`}).join("")
+  +`<div class="sec">ทีมในห้อง</div><div class="chips">${AGENTS.filter(a=>a.room===r.id).map(a=>`<button type="button" class="chip" data-goto="${a.id}">${esc(a.name)} · ${esc(a.role)}</button>`).join("")||'<span class="empty">ไม่มี</span>'}</div>`
+  +(ot.length?`<p class="meta" style="margin-top:8px">งานที่มอบหมายใน Office ค้าง ${ot.length} งาน (ดูที่ตัวละคร หรือบอร์ด Activities)</p>`:"")
+  +(OS_ROOMS.includes(r.id)?goLink(r.id):"")}
+
+const DST={new:"รอ Claude บนเครื่อง",working:"แผนกกำลังทำ",done:"รวมผลแล้ว"};
+function lobbySec(){const ds=S.recs.filter(r=>r.kind==="directive").sort((a,b)=>String(b.created).localeCompare(String(a.created)));
+ const pj=[...new Set(S.recs.filter(r=>r.kind==="project").map(r=>r.title))];
+ return `<form class="frm" id="dirform"><div class="row"><label>ระดับ<select id="dlevel"><option>vision</option><option selected>mission</option><option>goal</option><option>task</option></select></label>
+  <label>โปรเจกต์ (ถ้ามี)<select id="dproj"><option value="">ไม่ระบุ</option>${pj.map(p=>`<option>${esc(p)}</option>`).join("")}</select></label></div>
+  <label>คำสั่ง<input id="dtitle" required maxlength="300" placeholder="เช่น โปรเจกต์ X ต้อง go-live ตามแผนโดยไม่มี Sev1"></label>
+  <label>รายละเอียด / สิ่งที่อยากได้กลับมา<textarea id="ddetail" rows="3"></textarea></label>
+  <div class="acts"><button class="btn" type="submit" data-mode="local">ส่งให้เลขา (Claude บนเครื่อง)</button><button class="btn s" type="submit" data-mode="now">ให้เลขาทำตอนนี้ (AI สำรอง)</button></div></form>
+ ${ds.length?ds.slice(0,8).map(d=>{const parts=S.recs.filter(x=>x.kind==="dtask"&&x.type===d.id),busy=S.busy["dir:"+d.id];
+  return `<div class="card"><h4>${esc(d.title)}</h4><div class="meta"><span class="pill">${esc(d.type||"")}</span><span>${esc(DST[d.status]||d.status)}</span>${d.project?`<span>${esc(d.project)}</span>`:""}<span>${esc(d.created||"")}</span>${parts.length?`<span>แผนกเสร็จ ${parts.filter(p=>p.status==="done").length}/${parts.length}</span>`:""}</div>
+   ${parts.length?parts.map(p=>`<div class="dept"><b>${esc(DEPTNAME[p.room]||p.room)}</b>: ${esc(p.title)} <span class="pill${p.status==="done"?" done":p.status==="working"?" inprog":" todo"}">${esc(p.status)}</span></div>`).join(""):""}
+   ${d.status==="done"&&d.result?`<details><summary>รายงานรวมจากเลขา</summary><div class="res">${fmt(d.result)}</div></details>`:""}
+   ${busy?`<div class="prog">${esc(busy)}</div>`:""}
+   <div class="acts">${d.status!=="done"?`<button type="button" class="btn s" data-dirrun="${esc(d.id)}"${busy?" disabled":""}>ทำต่อด้วย AI สำรอง</button>`:""}</div></div>`}).join(""):'<p class="empty">ยังไม่มีคำสั่ง</p>'}`}
+function lobbyCap(){const br=S.recs.filter(r=>r.kind==="brief").sort((a,b)=>String(b.updated).localeCompare(String(a.updated)))[0];
+ const inbox=S.recs.filter(r=>r.kind==="inbox"&&isOpen(r)).sort((a,b)=>(a.type==="ต้องตอบ"?0:1)-(b.type==="ต้องตอบ"?0:1));
+ const caps=S.recs.filter(r=>r.kind==="capture"&&isOpen(r));const bz=S.busy["as:brief"],tz=S.busy["as:triage"];
+ return `<div class="sec">Morning Brief</div>${br?`<div class="meta">${esc(br.title)} · ${esc(br.updated)} · โดย ${br.source==="claude"?"Claude":br.source==="gemini"?"AI สำรอง":esc(br.source)}</div><div class="res">${fmt(br.detail)}</div>`:'<p class="empty">ยังไม่มี brief</p>'}
+ <div class="acts"><button type="button" class="btn s" data-aibrief="1"${bz?" disabled":""}>${bz?esc(bz):"สร้าง Morning Brief ตอนนี้ (AI สำรอง)"}</button></div>
+ <div class="sec">Quick Capture</div><form class="frm" id="capform"><textarea id="captext" rows="3" placeholder="จดสั้นๆ หรือวางเนื้อเมล/แชท"></textarea>
+  <div class="acts"><button class="btn" type="submit" data-mode="cap">บันทึก (Claude แยกให้ทีหลัง)</button><button class="btn s" type="submit" data-mode="ai"${tz?" disabled":""}>${tz?esc(tz):"ให้ AI แยกงานตอนนี้"}</button></div></form>
+ ${caps.length?`<p class="meta">Capture ที่ยังไม่แยก ${caps.length} รายการ</p>`:""}
+ <div class="sec">Inbox (${inbox.length})</div>${inbox.length?`<ul style="padding-left:18px;margin:0">${inbox.slice(0,12).map(r=>`<li><b>${esc(r.title)}</b> <span class="meta" style="display:inline">${esc(r.type||"")}${r.owner?" · "+esc(r.owner):""}${r.project?" · "+esc(r.project):""}</span></li>`).join("")}</ul>`:'<p class="empty">ไม่มีเมลค้าง (Claude บนเครื่องเติมให้ด้วย /inbox-triage)</p>'}`}
+function approvalList(all){const tab=S.tab;
+ const rows=all.filter(r=>tab==="pending"?r.status==="pending":tab==="approved"?r.status==="approved":!["pending","approved"].includes(r.status)).sort((a,b)=>String(b.updated).localeCompare(String(a.updated)));
+ return `<p class="meta" style="margin:0 0 10px">อนุมัติแล้ว Claude บนเครื่องทำต่อด้วย /process-approved (ค่าเริ่มต้น: สร้าง draft ใน Outlook ไม่กดส่งเอง)</p>`+
+ (rows.length?rows.slice(0,30).map(r=>`<div class="card"><h4>${esc(r.title)}</h4><div class="meta"><span class="pill">${esc(APPROVAL_TYPES[r.type]||r.type||"อื่นๆ")}</span><span>${esc(r.status)}</span>${r.owner?`<span>ถึง: ${esc(r.owner)}</span>`:""}${r.project?`<span>${esc(r.project)}</span>`:""}<span>โดย ${r.source==="claude"?"Claude":r.source==="gemini"?"AI สำรอง":esc(r.source||"web")}</span></div>
+  <textarea data-abody="${esc(r.id)}" rows="${Math.min(12,Math.max(4,String(r.detail||"").split("\n").length+1))}" aria-label="เนื้อหา" style="margin-top:6px">${esc(r.detail)}</textarea>
+  ${r.result?`<div class="meta">ผล: ${esc(r.result)}</div>`:""}
+  <div class="acts">${r.status==="pending"?`<button type="button" class="btn" data-appr="${esc(r.id)}">อนุมัติ</button><button type="button" class="btn s" data-rej="${esc(r.id)}">ไม่อนุมัติ</button>`:""}
+  <button type="button" class="btn s" data-acopy="${esc(r.id)}">คัดลอก</button></div></div>`).join(""):'<p class="empty">ไม่มีรายการ</p>')}
+function dashView(){const op=S.recs.filter(r=>isOpen(r)&&!["brief","capture","approval","directive","dtask","project"].includes(r.kind));
+ const lt=op.filter(late),soon=op.filter(r=>r.due&&String(r.due).slice(0,10)>today()&&String(r.due).slice(0,10)<=plusDays(7));
+ const risks=S.recs.filter(r=>r.kind==="raid"&&isOpen(r)&&/high|สูง/i.test(r.priority||""));
+ const pend=S.recs.filter(r=>r.kind==="approval"&&r.status==="pending");
+ const reply=S.recs.filter(r=>r.kind==="inbox"&&isOpen(r)&&r.type==="ต้องตอบ");
+ const pj=S.recs.filter(r=>r.kind==="project"&&isOpen(r));
+ const line=r=>`<li>${esc(r.title)} <span class="meta" style="display:inline">${esc(modName(r))}${r.project?" · "+esc(r.project):""}${r.due?" · "+esc(String(r.due).slice(0,10)):""}</span></li>`;
+ return `<div class="kpis"><div class="hot"><b>${lt.length}</b><span>เกินกำหนด / ครบวันนี้</span></div><div><b>${soon.length}</b><span>7 วันข้างหน้า</span></div><div class="${pend.length?"hot":""}"><b>${pend.length}</b><span>รออนุมัติ</span></div>
+  <div><b>${reply.length}</b><span>เมลต้องตอบ</span></div><div><b>${risks.length}</b><span>Risk สูงเปิดอยู่</span></div><div><b>${pj.length}</b><span>โปรเจกต์ active</span></div></div>
+  <div class="sec">แยกตามห้อง (เปิด / เกินกำหนด)</div><ul style="padding-left:18px;margin:0">${OS_ROOMS.filter(x=>!["dashboard","approvals"].includes(x)).map(x=>{const rs=roomRecs(x).filter(r=>isOpen(r)&&r.kind!=="project");return `<li>${esc(room(x).name)}: ${rs.length} / <b style="color:var(--hot)">${rs.filter(late).length}</b></li>`}).join("")}</ul>
+  ${lt.length?`<div class="sec">เกินกำหนด</div><ul style="padding-left:18px;margin:0">${lt.slice(0,10).map(line).join("")}</ul>`:""}
+  ${soon.length?`<div class="sec">7 วันข้างหน้า</div><ul style="padding-left:18px;margin:0">${soon.slice(0,10).map(line).join("")}</ul>`:""}`}
+function renderClaude(){const a=agent("cl");$("pav").innerHTML=sprite(a);$("pname").textContent="Claude บนเครื่อง";$("psub").textContent="Claude Code ในโฟลเดอร์ local/ ของ rukphong-site";
+ const lc=lastClaude(),mine=S.recs.filter(r=>r.source==="claude").sort((x,y)=>String(y.updated).localeCompare(String(x.updated)));
+ const day=mine.filter(r=>String(r.updated)>=ymd(new Date(Date.now()-864e5)));
+ $("pbody").innerHTML=needApi()+`<p>${lc?`ทำงานล่าสุด <b>${esc(lc)}</b> · 24 ชม. ล่าสุดเขียน ${day.length} รายการ`:"ยังไม่เคยเขียนข้อมูลเข้า Mega Project"}</p>
+ <p class="meta">Claude เดินเอางานไปส่งห้องที่เกี่ยวข้องทุกครั้งที่หน้านี้เห็นข้อมูลใหม่จาก Claude บนเครื่อง (ตรวจทุก 45 วินาทีตอนเปิดหน้านี้ไว้) ถ้า Claude บนเครื่องไม่ได้เปิด งานหลักยังทำได้ด้วย AI สำรอง</p>
+ <div class="sec">ล่าสุด</div>${mine.length?`<ul style="padding-left:18px;margin:0">${mine.slice(0,12).map(r=>`<li>${esc(r.title)} <span class="meta" style="display:inline">${esc(modName(r))} · ${esc(room(recRoom(r))?.name||r.room)} · ${esc(r.updated)}</span></li>`).join("")}</ul>`:'<p class="empty">ยังไม่มี</p>'}
+ <div class="sec">สั่งงานบนเครื่อง</div><p class="meta">เปิด Claude Code ในโฟลเดอร์ local/ แล้วใช้ /morning-brief, /inbox-triage, /directive, /process-approved ฯลฯ (ดู local/README.md)</p>`}
+function meetForm(r,h){const busyRoom=S.busy["room:"+r.id],def=MEET_DEFAULT[r.id]||[];
+ return `<form class="frm" id="mform"><label>หัวข้อ / วาระ / ข้อมูลประกอบ<textarea id="mt" rows="5" required placeholder="เช่น ทบทวนความพร้อม UAT รอบ 2 — วางโน้ตหรือรายละเอียดที่มีได้เลย"></textarea></label>
+  <div><div style="font-size:12.5px;font-weight:600;color:var(--mute);margin-bottom:4px">ผู้เข้าร่วม (${esc(h.name)} เป็นผู้ดำเนินการ)</div><div class="who">${
+  AGENTS.filter(a=>a.id!==h.id&&!a.bot).map(a=>`<label><input type="checkbox" name="att" value="${a.id}"${def.includes(a.id)?" checked":""}${S.busy[a.id]?" disabled":""}>${esc(a.name)} <small style="color:var(--mute)">${esc(a.en)}</small></label>`).join("")}</div></div>
+  <button class="btn" type="submit"${busyRoom?" disabled":""}>${busyRoom?"กำลังประชุม…":"เริ่มประชุม"}</button>
+  <p class="empty" style="margin:0">ผู้เข้าร่วมเดินมาที่โต๊ะประชุม ${esc(h.name)} สรุปความเห็นแต่ละบทบาท ข้อตัดสินใจ และ action items แล้วบันทึกเป็นงานของห้องนี้</p></form>`}
+function renderRoomEdit(r){$("pav").innerHTML="";$("pname").textContent="แก้ห้อง: "+r.name;$("psub").textContent="เปลี่ยนชื่อ คำอธิบาย และสีพื้น";
+ $("pbody").innerHTML=`<div class="frm"><label>ชื่อห้อง (บนป้าย)<input data-rf="name" maxlength="16" value="${esc(r.name)}"></label><label>คำอธิบาย<input data-rf="sub" maxlength="40" value="${esc(r.sub)}"></label>
+  <label>สีพื้น<div class="sw">${FLOORPAIRS.map((c,i)=>`<button type="button" data-rfl="${i}" style="background:repeating-linear-gradient(0deg,${c[0]} 0 6px,${c[1]} 6px 8px)" aria-label="สีพื้นแบบที่ ${i+1}" aria-pressed="${r.f1===c[0]}"></button>`).join("")}</div></label></div>
+  <p class="meta">วาง/ลบเฟอร์นิเจอร์และย้ายโต๊ะ: ใช้แถบเครื่องมือด้านบนแล้วคลิกบนแผนผัง · ต้องกด "บันทึก layout" จึงจะเก็บถาวร</p>`}
+
+// ── agent chat + office tasks + Activities ───────────────────
 function renderChat(a){const h=S.chats[a.id],b=$("pbody");
  if(h===null||h===undefined){b.innerHTML='<p class="empty">กำลังโหลดประวัติแชท…</p>';return}
  let html='<div class="log">';
- if(!h.length)html+=`<div class="empty">${esc(a.name)} (${esc(a.role)}) พร้อมช่วยแล้ว ลองเริ่มจาก:<div class="chips">${a.ex.map(x=>`<button type="button" class="chip" data-ex="${esc(x)}">${esc(x)}</button>`).join("")}</div></div>`;
+ if(!h.length)html+=`<div class="empty">${esc(a.name)} (${esc(a.role)}) พร้อมช่วยแล้ว ลองเริ่มจาก:<div class="chips">${(a.ex||[]).map(x=>`<button type="button" class="chip" data-ex="${esc(x)}">${esc(x)}</button>`).join("")}</div></div>`;
  html+=h.map(m=>`<div class="m ${m.role==="user"?"u":"a"}${m.err?" err":""}">${fmt(m.content)}${m.time?`<time>${esc(m.time)}</time>`:""}</div>`).join("");
- if(S.busy[a.id])html+='<div class="m a">กำลังคิด…</div>';
+ if(S.busy["chat:"+a.id])html+='<div class="m a">กำลังคิด…</div>';
  html+='</div>';if(h.length)html+='<p style="text-align:right;margin:10px 0 0"><button type="button" class="btn d" data-clear="1">ล้างแชทของคนนี้</button></p>';
- b.innerHTML=html;b.scrollTop=b.scrollHeight;$("csend").disabled=!!S.busy[a.id]}
-
-function taskCard(t,showAgent){const a=agent(t.agent),r=room(t.room),running=S.busy["task:"+t.id];
+ b.innerHTML=html;b.scrollTop=b.scrollHeight;$("csend").disabled=!!S.busy["chat:"+a.id]}
+function taskCard(t,showAgent){const a=agent(t.agent),r=room(t.room),running=S.busy["task:"+t.id],others=AGENTS.filter(x=>x.id!==t.agent&&!x.bot);
  return `<div class="card"><h4>${esc(t.title)}</h4><div class="meta"><span class="pill ${esc(t.status)}">${STATUS[t.status]||esc(t.status)}</span>
   ${showAgent&&a?`<span>${esc(a.name)} · ${esc(r?r.name:t.room)}</span>`:""}${t.due?`<span>กำหนด ${esc(t.due)}</span>`:""}<span>สร้าง ${esc(t.date)}</span></div>
-  ${t.detail?`<div style="font-size:13.5px;margin-top:4px;white-space:pre-wrap">${esc(t.detail)}</div>`:""}
+  ${t.detail?`<div style="font-size:13.5px;margin-top:4px;white-space:pre-wrap;max-height:9em;overflow:auto">${esc(t.detail)}</div>`:""}
   ${t.result?`<details${showAgent?"":" open"}><summary>ผลงานจาก agent</summary><div class="res">${fmt(t.result)}</div></details>`:""}
   <div class="acts"><select data-status="${esc(t.id)}" aria-label="สถานะ">${Object.entries(STATUS).map(([k,v])=>`<option value="${k}"${t.status===k?" selected":""}>${v}</option>`).join("")}</select>
   <button type="button" class="btn s" data-run="${esc(t.id)}"${running?" disabled":""}>${running?"กำลังทำ…":t.result?"▶ ให้ทำใหม่":"▶ ให้ agent ทำ"}</button>
   ${t.result?`<button type="button" class="btn s" data-copy="${esc(t.id)}">คัดลอกผลงาน</button>`:""}
-  <button type="button" class="btn d" data-deltask="${esc(t.id)}">ลบ</button></div></div>`}
-
+  <button type="button" class="btn d" data-deltask="${esc(t.id)}">ลบ</button></div>
+  ${t.result&&a?`<div class="acts ho"><span style="font-size:13px;color:var(--mute)">ส่งต่องานให้</span><select data-hoto="${esc(t.id)}" aria-label="ส่งต่อให้">${others.map(o=>`<option value="${o.id}">${esc(o.name)} · ${esc(o.role)}</option>`).join("")}</select>
+  <button type="button" class="btn s" data-handoff="${esc(t.id)}">ส่งต่อ →</button></div>`:""}</div>`}
 function renderAgentTasks(a,mine){
  $("pbody").innerHTML=`<form class="frm" id="tform"><label>งานที่จะมอบหมายให้ ${esc(a.name)}<input id="tt" required maxlength="300" placeholder="เช่น ร่าง status report สัปดาห์นี้"></label>
   <label>รายละเอียด / ข้อมูลประกอบ<textarea id="td" rows="3" placeholder="วางข้อมูลที่ agent ต้องใช้"></textarea></label>
   <div class="row"><label>กำหนดส่ง<input id="tdue" type="date"></label><label>&nbsp;<button class="btn" type="submit">+ มอบหมายงาน</button></label></div></form>
   ${mine.length?mine.slice().reverse().map(t=>taskCard(t,false)).join(""):'<p class="empty">ยังไม่มีงานที่มอบหมาย</p>'}`}
-
-function renderAllTasks(){
- let list=S.tasks.slice().reverse();
+function renderAllTasks(){let list=S.tasks.slice().reverse();
  if(S.fRoom)list=list.filter(t=>t.room===S.fRoom);
  if(S.fStatus==="open")list=list.filter(t=>t.status!=="done");else if(S.fStatus)list=list.filter(t=>t.status===S.fStatus);
  $("pbody").innerHTML=`<div class="filters"><select id="froom" aria-label="ห้อง"><option value="">ทุกห้อง</option>${ROOMS.map(r=>`<option value="${r.id}"${S.fRoom===r.id?" selected":""}>${esc(r.name)}</option>`).join("")}</select>
   <select id="fstat" aria-label="สถานะ">${[["open","ยังไม่เสร็จ"],["","ทั้งหมด"],["todo","ค้าง"],["inprog","กำลังทำ"],["done","เสร็จ"]].map(([k,v])=>`<option value="${k}"${S.fStatus===k?" selected":""}>${v}</option>`).join("")}</select></div>
   ${list.length?list.map(t=>taskCard(t,true)).join(""):'<p class="empty">ไม่มีงานตามตัวกรองนี้ — มอบหมายงานได้โดยคลิกตัวละครแล้วไปแท็บ "งานที่มอบหมาย"</p>'}`}
-
-function renderLog(){
- const logs=S.logs.slice().sort((a,b)=>String(b.date).localeCompare(String(a.date))||String(b.id).localeCompare(String(a.id)));
+function renderLog(){const logs=S.logs.slice().sort((a,b)=>String(b.date).localeCompare(String(a.date))||String(b.id).localeCompare(String(a.id)));
  const month=today().slice(0,7),mh=S.logs.filter(l=>String(l.date).startsWith(month)).reduce((s,l)=>s+(Number(l.hours)||0),0);
  const projects=[...new Set(S.logs.map(l=>l.project).filter(Boolean))];
  const th=S.logs.filter(l=>String(l.date).slice(0,10)===today()).reduce((s,l)=>s+(Number(l.hours)||0),0);
  $("pbody").innerHTML=`<div class="sum"><div><b>${th.toFixed(1)}</b><span>ชม. วันนี้</span></div><div><b>${weekHours().toFixed(1)}</b><span>ชม. สัปดาห์นี้</span></div><div><b>${mh.toFixed(1)}</b><span>ชม. เดือนนี้</span></div></div>
  <form class="frm" id="lform"><div class="row"><label>วันที่<input id="ld" type="date" required value="${today()}"></label><label>ชั่วโมง<input id="lh" type="number" min="0" max="24" step="0.25" required placeholder="เช่น 2.5"></label></div>
-  <div class="row"><label>โปรเจกต์<input id="lp" list="plist" maxlength="100" required placeholder="เช่น Carsem CSIE"></label>
+  <div class="row"><label>โปรเจกต์<input id="lp" list="plist" maxlength="100" required></label>
   <label>ห้อง/แผนก<select id="lr">${ROOMS.map(r=>`<option value="${r.id}">${esc(r.name)}</option>`).join("")}</select></label></div>
   <datalist id="plist">${projects.map(p=>`<option value="${esc(p)}">`).join("")}</datalist>
   <label>ทำอะไรไป<textarea id="ldt" rows="2" required placeholder="เช่น ประชุม UAT kickoff, แก้ spec interface"></textarea></label>
@@ -487,93 +750,182 @@ function renderLog(){
  <div class="sec">ประวัติ</div>${logs.length?logs.map(l=>{const r=room(l.room);return `<div class="card"><h4>${esc(l.project)} · ${esc(l.hours)} ชม.</h4>
   <div class="meta"><span>${esc(String(l.date).slice(0,10))}</span><span>${esc(r?r.name:l.room)}</span></div><div style="font-size:14px;white-space:pre-wrap">${esc(l.detail)}</div>
   <div class="acts"><button type="button" class="btn d" data-dellog="${esc(l.id)}">ลบ</button></div></div>`}).join(""):'<p class="empty">ยังไม่มี Log</p>'}`}
-
 function renderFeed(){const f=S.feed.slice().reverse();
  $("pbody").innerHTML=f.length?f.map(m=>{const a=agent(m.agent);return `<div class="card"><div class="meta"><span>${esc(m.time)}</span><span>${m.role==="user"?"คุณ → ":""}${esc(a?a.name:m.agent)}</span></div>
   <div style="font-size:14px;white-space:pre-wrap;max-height:4.8em;overflow:hidden">${esc(m.content)}</div>
   <div class="acts"><button type="button" class="btn s" data-goto="${esc(m.agent)}">เปิดแชท</button></div></div>`}).join(""):'<p class="empty">ยังไม่มีแชท หรือกำลังโหลด…</p>'}
 
-// ── Actions ──────────────────────────────────────────────────
-async function sendChat(text){const v=S.view;if(!v||v.type!=="agent")return;const a=agent(v.id);
- text=text.trim();if(!text||S.busy[a.id]||!Array.isArray(S.chats[a.id]))return;
+// ── Mega Project actions from the office ─────────────────────
+// secretary runs a directive with the backup AI: plan → each department works → merge. Every step is a real record,
+// so the walking comes from refresh(): sec carries work out, each head brings its result back, sec celebrates.
+async function runDirective(id){const key="dir:"+id;if(S.busy[key])return;const set=t=>{S.busy[key]=t;renderPanel()};S.noWander=(S.noWander||0)+1;
+ try{let parts=S.recs.filter(x=>x.kind==="dtask"&&x.type===id);
+  if(!parts.length){set("เลขากำลังแตกงานให้แผนก…");setBusy("sec",true);const r=await osPost("osAssist",{task:"plan",id});setBusy("sec",false);
+   if(!r||!r.ok)throw new Error((r&&r.error)||"แตกงานไม่สำเร็จ");await refresh();parts=S.recs.filter(x=>x.kind==="dtask"&&x.type===id)}
+  const todo=parts.filter(p=>p.status!=="done");
+  for(let i=0;i<todo.length;i++){const p=todo[i],h=HEAD[p.room];set(`แผนก ${DEPTNAME[p.room]||p.room} กำลังทำ (${i+1}/${todo.length})…`);
+   if(h)setBusy(h,true);const r=await osPost("osAssist",{task:"run",id:p.id});if(h)setBusy(h,false);
+   if(!r||!r.ok){if(h)oops(h);throw new Error((r&&r.error)||"แผนกทำงานไม่สำเร็จ")}await refresh()}
+  set("เลขากำลังรวมผล…");setBusy("sec",true);const r=await osPost("osAssist",{task:"merge",id});setBusy("sec",false);
+  if(!r||!r.ok)throw new Error((r&&r.error)||"รวมผลไม่สำเร็จ");await refresh();toast("เลขารวมผลเสร็จแล้ว")}
+ catch(e){toast("เลขา: "+e.message);oops("sec");beep("err")}
+ S.noWander--;delete S.busy[key];renderPanel()}
+
+// ── Office agents: chat, assigned tasks, meetings, handoff ───
+async function saveTask(t){const r=await gsPost("saveOfficeTask",t);if(!r.ok||!r.id){toast("บันทึกงานไม่สำเร็จ");return null}
+ t={...t,id:r.id};const i=S.tasks.findIndex(x=>x.id===t.id);if(i>=0)S.tasks[i]=t;else S.tasks.push(t);renderCounts();return t}
+async function sendChat(text){const v=S.view;if(!v||v.type!=="agent")return;const a=agent(v.id),key="chat:"+a.id;
+ text=text.trim();if(!text||S.busy[key]||!Array.isArray(S.chats[a.id]))return;
  const h=S.chats[a.id];const history=h.filter(m=>!m.err).slice(-16).map(m=>({role:m.role,content:m.content}));
- h.push({role:"user",content:text});$("ctext").value="";S.busy[a.id]=true;renderCounts();renderPanel();
+ h.push({role:"user",content:text,time:stamp()});$("ctext").value="";S.busy[key]=true;setBusy(a.id,true);renderPanel();
  const r=await gsPost("agentChat",{agent:a.id,room:a.room,system:a.sys+COMMON,history,text});
- S.busy[a.id]=false;
- if(r.ok&&r.reply){h.push({role:"assistant",content:r.reply});say(a.id,"ตอบแล้ว!",1800);beep("msg")}
- else{h.push({role:"assistant",content:r.error||"ติดต่อ Apps Script ไม่ได้ — ตรวจว่า deploy เวอร์ชันใหม่แล้ว",err:true});oops(a.id);beep("err")}
- renderCounts();if(S.view&&S.view.id===a.id)renderPanel()}
-
+ S.busy[key]=false;setBusy(a.id,false);
+ if(r.ok&&r.reply){h.push({role:"assistant",content:r.reply,time:stamp()});say(a.id,"ตอบแล้ว!",1800);beep("msg")}
+ else{h.push({role:"assistant",content:r.error||"ติดต่อ Apps Script ไม่ได้",err:true});oops(a.id);beep("err")}
+ if(S.view&&S.view.id===a.id)renderPanel()}
+const COLLAB_RE=/^[\s*_-]*ประสานงาน\s*[:：]\s*(.+)$/m;
+function parseCollab(text,self){const m=text.match(COLLAB_RE);if(!m)return{text,ids:[]};
+ const ids=[...new Set(m[1].split(/[,\s、/]+/).map(s=>s.trim().toLowerCase()).map(s=>AGENTS.find(a=>!a.bot&&(a.id===s||a.name===s))).filter(a=>a&&a.id!==self).map(a=>a.id))];
+ return{text:text.replace(COLLAB_RE,"").trim(),ids}}
 async function runTask(id){const t=S.tasks.find(x=>x.id===id);if(!t)return;const a=agent(t.agent);if(!a)return;
- const key="task:"+id;if(S.busy[key])return;S.busy[key]=true;S.busy[a.id]=true;renderCounts();
- await saveTask({...t,status:"inprog"});renderPanel();
- const text=`[งานที่ได้รับมอบหมาย]\nงาน: ${t.title}\n${t.detail?"รายละเอียด/ข้อมูลประกอบ:\n"+t.detail+"\n":""}${t.due?"กำหนดส่ง: "+t.due+"\n":""}\nทำงานนี้และส่งผลงานที่ใช้ได้จริง ถ้าข้อมูลไม่พอ ให้ระบุว่าต้องการข้อมูลอะไรเพิ่ม`;
+ const key="task:"+id;if(S.busy[key])return;if(S.busy[a.id]){toast(a.name+" ติดภารกิจอยู่ ลองใหม่อีกครั้ง");return}
+ S.busy[key]=true;setBusy(a.id,true);await saveTask({...t,status:"inprog"});renderPanel();
+ const team=AGENTS.filter(x=>x.id!==a.id&&!x.bot).map(x=>`${x.id}=${x.role}`).join(", ");
+ const text=`[งานที่ได้รับมอบหมาย]\nงาน: ${t.title}\n${t.detail?"รายละเอียด/ข้อมูลประกอบ:\n"+t.detail+"\n":""}${t.due?"กำหนดส่ง: "+t.due+"\n":""}\nทำงานนี้และส่งผลงานที่ใช้ได้จริง ถ้าข้อมูลไม่พอ ให้ระบุว่าต้องการข้อมูลอะไรเพิ่ม\n\nถ้างานนี้ควรขอความเห็นหรือข้อมูลจากเพื่อนร่วมทีม ให้ใส่บรรทัดสุดท้ายรูปแบบ "ประสานงาน: <id>, <id>" โดยเลือกจาก: ${team} ถ้าไม่ต้องประสานงานไม่ต้องใส่บรรทัดนี้`;
  const r=await gsPost("agentChat",{agent:a.id,room:a.room,system:a.sys+COMMON,history:[],text,save:false});
- S.busy[key]=false;S.busy[a.id]=false;
- const cur=S.tasks.find(x=>x.id===id)||t;
- if(r.ok&&r.reply){await saveTask({...cur,status:"done",result:r.reply});toast(`${a.name} ส่งผลงานแล้ว`);celebrate(a.id);beep("done")}
+ const cur=S.tasks.find(x=>x.id===id)||t;setBusy(a.id,false);
+ if(r.ok&&r.reply){const {text:clean,ids}=parseCollab(r.reply,a.id);
+  await saveTask({...cur,status:"done",result:clean+(ids.length?`\n\n— ประสานงานกับ: ${ids.map(i=>agent(i).name).join(", ")}`:"")});
+  if(ids.length)await chain(a.id,()=>visit(a.id,ids,"ขอความเห็นเรื่อง "+short(t.title),o=>"ได้เลย นี่ข้อมูลจากฝั่ง "+agent(o).en));
+  toast(`${a.name} ส่งผลงานแล้ว`+(ids.length?` (ประสานงานกับ ${ids.map(i=>agent(i).name).join(", ")})`:""));celebrate(a.id);beep("done")}
  else{await saveTask({...cur,status:"todo"});toast(r.error||"สั่งงานไม่สำเร็จ");oops(a.id);beep("err")}
- renderCounts();renderPanel()}
+ S.busy[key]=false;renderPanel()}
+async function startMeeting(rid,topic,ids){const r=room(rid),h=agent(HEAD[rid]),key="room:"+rid;if(S.busy[key])return;
+ const all=[h.id,...ids].filter(id=>!S.busy[id]);if(all.length<2){toast("ต้องมีผู้เข้าร่วมอย่างน้อย 1 คนที่ว่างอยู่");return}
+ S.busy[key]=true;S.noWander=(S.noWander||0)+1;all.forEach(id=>setBusy(id,true));renderPanel();
+ const tbl=FIXED.find(f=>f.k==="table"&&f.room===rid),occ=occupied(null),free=seatsOf(tbl,walkable).filter(s=>!occ.has(k2(...s)));
+ await Promise.all(all.map((id,i)=>chain(id,async()=>{await sleep(i*250);await walkTo(id,free[i]||freeNear(tbl?[tbl.x,tbl.y-1]:agent(id).home,id,rid))})));
+ say(h.id,"เริ่มประชุมกันเลย",2500);
+ const task=await saveTask({room:rid,agent:h.id,title:("ประชุม: "+topic.split("\n")[0]).slice(0,120),detail:topic.slice(0,15000)+"\n\nผู้เข้าร่วม: "+all.map(i=>agent(i).name).join(", "),status:"inprog",date:stamp()});
+ const people=all.filter(i=>i!==h.id).map(i=>{const p=agent(i);return `- ${p.name} (${p.role}): ${p.sys.replace(/^คุณคือ\s*/,"").slice(0,160)}`}).join("\n");
+ const text=`[การประชุมที่ ${r.name}]\nหัวข้อ/วาระ/ข้อมูลประกอบ:\n${topic}\n\nผู้เข้าร่วม:\n${people}\n\nคุณเป็นผู้ดำเนินการประชุม: ให้ความเห็นของผู้เข้าร่วมแต่ละคนตามบทบาท (ระบุชื่อ อิงข้อมูลที่ให้มาเท่านั้น) แล้วสรุป ข้อตัดสินใจ / action items (ผู้รับผิดชอบ + กำหนดส่งถ้ามีข้อมูล) / ประเด็นค้างที่ต้องหาข้อมูลเพิ่ม`;
+ const chatter=setInterval(()=>{const id=all[Math.floor(Math.random()*all.length)];say(id,["เห็นด้วยครับ","ขอเสริมนิดนึง","ฝั่งผมมีข้อกังวล","จดไว้แล้ว","โอเค ตามนั้น"][Math.floor(Math.random()*5)],1400)},1800);
+ const res=await gsPost("agentChat",{agent:h.id,room:rid,system:h.sys+COMMON,history:[],text,save:false});clearInterval(chatter);
+ if(task){const cur=S.tasks.find(x=>x.id===task.id)||task;
+  if(res.ok&&res.reply){await saveTask({...cur,status:"done",result:res.reply});toast("ประชุมเสร็จ — สรุปอยู่ในงานของ "+r.name);beep("done")}
+  else{await saveTask({...cur,status:"todo",result:""});toast(res.error||"ประชุมไม่สำเร็จ");beep("err")}}
+ say(h.id,"ปิดประชุม ขอบคุณครับ",1800);await sleep(900);
+ all.forEach(id=>setBusy(id,false));await Promise.all(all.map((id,i)=>chain(id,async()=>{await sleep(i*200);await goHome(id)})));
+ S.busy[key]=false;S.noWander--;if(S.view&&S.view.type==="room"&&S.view.id===rid)S.tab="hist";renderPanel()}
+async function handoff(tid,toId){const t=S.tasks.find(x=>x.id===tid),a=t&&agent(t.agent),b=agent(toId);if(!t||!a||!b)return;
+ if(S.busy[a.id]||S.busy[b.id]){toast("มีคนติดภารกิจอยู่ ลองใหม่อีกครั้ง");return}
+ const nt=await saveTask({room:b.room,agent:b.id,title:(`ต่อจาก ${a.name}: ${t.title}`).slice(0,200),
+  detail:(`งานต่อเนื่องจาก ${a.name} (${a.role})\nงานเดิม: ${t.title}\n\nผลงานที่ส่งมา:\n${t.result}`).slice(0,18000),status:"todo",due:t.due||"",date:stamp()});
+ if(nt){renderPanel();beep("assign");await chain(a.id,()=>visit(a.id,b.id,"ส่งต่องานนี้นะ","รับทราบ เดี๋ยวจัดการต่อ"));toast(`ส่งต่อให้ ${b.name} แล้ว — กด "ให้ agent ทำ" ได้ที่งานของ ${b.name}`)}}
 
+// ── Layout editor on the floor plan ──────────────────────────
+const cloneL=()=>JSON.parse(JSON.stringify(L));
+function setEditing(on){document.body.classList.toggle("editing",on);$("editbtn").setAttribute("aria-pressed",on);$("editbtn").textContent=on?"กำลังแก้ layout":"แก้ layout";
+ ["lsave","lcancel","lreset","etools"].forEach(id=>$(id).hidden=!on);
+ if(on){AGENTS.forEach(a=>{delete S.target[a.id];S.pos[a.id]=a.home.slice();place(a.id)})}
+ else{S.pick=null;document.querySelectorAll(".ag.pick").forEach(e=>e.classList.remove("pick"));if(S.view&&S.view.type==="redit")closePanel()}
+ layoutDom()}
+function useLayout(next,msg){const err=checkLayout(next);if(err){toast("ทำไม่ได้: "+err);return false}
+ applyLayout(next);AGENTS.forEach(a=>{delete S.target[a.id];S.pos[a.id]=a.home.slice()});draw();layoutDom();renderCounts();if(msg)toast(msg);return true}
+function editTile(x,y){const tool=$("etool").value,next=cloneL();
+ if(tool==="place"){const k=$("efurn").value;next.furn.push({k,x,y});useLayout(next,"วาง"+CAT[k][0]+"แล้ว");return}
+ if(tool==="erase"){const i=L.furn.findIndex(f=>x>=f.x&&x<f.x+CAT[f.k][1]&&y>=f.y&&y<f.y+CAT[f.k][2]);
+  if(i<0){toast(BLK.has(k2(x,y))?"ชิ้นนี้ลบไม่ได้ (โต๊ะทำงานหรือของที่ใช้งานอยู่)":"ไม่มีของตรงนี้");return}
+  const k=next.furn[i].k;next.furn.splice(i,1);useLayout(next,"ลบ"+CAT[k][0]+"แล้ว");return}
+ if(!S.pick){toast("คลิกตัวละครที่จะย้ายโต๊ะก่อน");return}
+ const a=agent(S.pick);next.homes[a.id]=[x,y];if(useLayout(next,"ย้ายโต๊ะของ "+a.name+" แล้ว (ไปยัง "+room(RID[y][x]||a.room).name+")")){S.pick=null;document.querySelectorAll(".ag.pick").forEach(e=>e.classList.remove("pick"))}}
+async function saveLayout(){const json=JSON.stringify(L);if(json.length>8500){toast("layout ใหญ่เกินไป ลองลดของลงหน่อย");return}
+ const b=$("lsave");b.disabled=true;const r=await gsPost("saveOfficeLayout",{layout:json});b.disabled=false;
+ if(r.ok){SAVED=json;toast("บันทึก layout แล้ว");beep("done");setEditing(false)}else toast(r.error||"บันทึก layout ไม่สำเร็จ")}
+function confirmTwice(btn,label){if(btn.dataset.armed)return true;btn.dataset.armed="1";const old=btn.textContent;btn.textContent=label;
+ setTimeout(()=>{if(btn.isConnected){delete btn.dataset.armed;btn.textContent=old}},3000);return false}
+
+// ── Events ───────────────────────────────────────────────────
 document.addEventListener("click",async e=>{const el=e.target;
- if(el.closest("#sndbtn")){SND.on=!SND.on;try{localStorage.setItem("office-sound",SND.on?"1":"0")}catch(err){}sndBtn();beep("msg");return}
- if(el.closest("#editbtn")){if(!document.body.classList.contains("editing")){setEditing(true);return}
-  if(dirty()&&!confirmTwice($("editbtn"),"ทิ้งการแก้ไข?"))return;applyLayout(JSON.parse(SAVED));setEditing(false);return}
+ if(el.closest("#sndbtn")){SND.on=!SND.on;try{localStorage.setItem("office-sound",SND.on?"1":"0")}catch(x){}sndBtn();beep("msg");return}
+ if(el.closest("#editbtn")){if(!editing()){setEditing(true);return}
+  if(JSON.stringify(L)!==SAVED&&!confirmTwice($("editbtn"),"ทิ้งการแก้ไข?"))return;useLayout(JSON.parse(SAVED));setEditing(false);return}
  if(el.closest("#lsave")){saveLayout();return}
- if(el.closest("#lcancel")){applyLayout(JSON.parse(SAVED));setEditing(false);return}
- if(el.closest("#lreset")){applyLayout(defaultLayout());if(S.view&&S.view.type==="room")renderPanel();toast("คืนค่าเริ่มต้นแล้ว — กด บันทึก layout เพื่อเก็บ");return}
- if(document.body.classList.contains("editing")){
-  const rm=el.closest("[data-redit]")||el.closest(".room");if(rm){openRoomEdit(rm.dataset.redit||rm.dataset.room);return}
-  const b=el.closest("[data-rmove],[data-rw],[data-rfl],[data-imove],[data-idel],[data-iadd]");
-  if(b&&S.view&&S.view.type==="room"){editRoom(r=>{
-   if(b.dataset.rmove){const same=L.rooms.filter(q=>q.floor===r.floor),j=same.indexOf(r)+(+b.dataset.rmove),o=same[j];if(o){const a=L.rooms.indexOf(r),c=L.rooms.indexOf(o);L.rooms[a]=o;L.rooms[c]=r}}
-   else if(b.dataset.rw)r.rw=b.dataset.rw;
-   else if(b.dataset.rfl){const c=FLOORPAIRS[+b.dataset.rfl];r.f1=c[0];r.f2=c[1]}
-   else if(b.dataset.imove){const[i,d]=b.dataset.imove.split(":").map(Number),j=i+d;if(j>=0&&j<r.items.length)[r.items[i],r.items[j]]=[r.items[j],r.items[i]]}
-   else if(b.dataset.idel)r.items.splice(+b.dataset.idel,1);
-   else if(b.dataset.iadd&&r.items.length<14)r.items.push("prop:"+$("addf").value)});return}
- }
- const st=el.closest(".st");if(st){openAgent(st.dataset.agent);return}
+ if(el.closest("#lcancel")){useLayout(JSON.parse(SAVED));setEditing(false);return}
+ if(el.closest("#lreset")){useLayout(defaultLayout(),"คืนค่าเริ่มต้นแล้ว — กด บันทึก layout เพื่อเก็บ");return}
+ if(el.closest("#refresh")){const b=$("refresh");b.disabled=true;await refresh();const t=await gsGet("officetasks");if(t.ok){S.tasks=t.data||[];renderCounts()}b.disabled=false;return}
+ if(editing()&&el.closest("#map")){
+  const rs=el.closest(".rs");if(rs){openRoom(rs.dataset.sign);return}
+  const ag=el.closest(".ag");if(ag){if($("etool").value!=="move"){$("etool").value="move"}S.pick=ag.dataset.agent;
+   document.querySelectorAll(".ag").forEach(x=>x.classList.toggle("pick",x===ag));toast("คลิกพื้นตำแหน่งใหม่ของ "+agent(S.pick).name);return}
+  const rect=$("map").getBoundingClientRect(),x=Math.floor((e.clientX-rect.left)/S.t),y=Math.floor((e.clientY-rect.top)/S.t);
+  if(x>=0&&y>=0&&x<W&&y<H)editTile(x,y);return}
+ const ag=el.closest(".ag");if(ag){openAgent(ag.dataset.agent);return}
  if(el.closest("[data-act]")){openAct();return}
- const tab=el.closest("[data-tab]");if(tab){S.tab=tab.dataset.tab;renderPanel();if(S.tab==="feed")gsGet("officechat").then(r=>{if(r.ok){S.feed=r.data||[];if(S.tab==="feed")renderPanel()}});return}
+ const mr=el.closest("[data-meetroom]");if(mr){openRoom(mr.dataset.meetroom);return}
+ const rs=el.closest(".rs");if(rs){openRoom(rs.dataset.sign);return}
+ const tab=el.closest("[data-tab]");if(tab){S.tab=tab.dataset.tab;renderPanel();if(S.tab==="feed")refreshFeed();return}
  const ex=el.closest("[data-ex]");if(ex){$("ctext").value=ex.dataset.ex;$("ctext").focus();return}
  const run=el.closest("[data-run]");if(run){runTask(run.dataset.run);return}
+ const ho=el.closest("[data-handoff]");if(ho){const sel=document.querySelector(`[data-hoto="${CSS.escape(ho.dataset.handoff)}"]`);handoff(ho.dataset.handoff,sel.value);return}
  const go=el.closest("[data-goto]");if(go&&agent(go.dataset.goto)){openAgent(go.dataset.goto);return}
  const cp=el.closest("[data-copy]");if(cp){const t=S.tasks.find(x=>x.id===cp.dataset.copy);try{await navigator.clipboard.writeText(t.result);toast("คัดลอกแล้ว")}catch(err){toast("คัดลอกไม่ได้")}return}
+ const ac=el.closest("[data-acopy]");if(ac){const t=document.querySelector(`[data-abody="${CSS.escape(ac.dataset.acopy)}"]`);try{await navigator.clipboard.writeText(t?t.value:"");toast("คัดลอกแล้ว")}catch(err){if(t){t.select();toast("เลือกข้อความแล้ว กด Ctrl+C")}}return}
  const dt=el.closest("[data-deltask]");if(dt){if(!confirmTwice(dt,"ยืนยันลบ?"))return;const id=dt.dataset.deltask;const r=await gsPost("deleteOfficeTask",{id});
   if(r.ok){S.tasks=S.tasks.filter(t=>t.id!==id);renderCounts();renderPanel()}else toast("ลบไม่สำเร็จ");return}
  const dl=el.closest("[data-dellog]");if(dl){if(!confirmTwice(dl,"ยืนยันลบ?"))return;const id=dl.dataset.dellog;const r=await gsPost("deleteOfficeLog",{id});
   if(r.ok){S.logs=S.logs.filter(l=>l.id!==id);renderCounts();renderPanel()}else toast("ลบไม่สำเร็จ");return}
- if(el.closest("[data-clear]")){const b=el.closest("[data-clear]");if(!confirmTwice(b,"ยืนยันล้างแชท?"))return;const id=S.view.id;const r=await gsPost("clearOfficeChat",{agent:id});
+ const cl=el.closest("[data-clear]");if(cl){if(!confirmTwice(cl,"ยืนยันล้างแชท?"))return;const id=S.view.id;const r=await gsPost("clearOfficeChat",{agent:id});
   if(r.ok){S.chats[id]=[];renderPanel()}else toast("ล้างแชทไม่สำเร็จ");return}
+ const dr=el.closest("[data-dirrun]");if(dr){runDirective(dr.dataset.dirrun);return}
+ if(el.closest("[data-aibrief]")){const r=await assist("brief",{},"sec","กำลังสรุป…");if(r){celebrate("sec","Morning Brief พร้อมแล้ว");beep("done")}return}
+ const ap=el.closest("[data-appr],[data-rej]");if(ap){const id=ap.dataset.appr||ap.dataset.rej,r=S.recs.find(x=>x.id===id);if(!r)return;
+  const body=document.querySelector(`[data-abody="${CSS.escape(id)}"]`),yes=!!ap.dataset.appr;
+  if(await save(Object.assign({},r,{detail:body?body.value:r.detail,status:yes?"approved":"rejected"}))){
+   if(yes){toast("อนุมัติแล้ว — Claude บนเครื่องจะทำต่อด้วย /process-approved");celebrate("appr","อนุมัติแล้ว");beep("done");chain("appr",()=>visit("appr","cl","งานนี้อนุมัติแล้ว","รับไปทำต่อ"))}
+   else{toast("ไม่อนุมัติ");say("appr","ไม่อนุมัติ: "+short(r.title))}}return}
+ const fl=el.closest("[data-rfl]");if(fl&&S.view&&S.view.type==="redit"){const next=cloneL(),c=FLOORPAIRS[+fl.dataset.rfl];Object.assign(next.rooms[S.view.id],{f1:c[0],f2:c[1]});useLayout(next);renderPanel();return}
 });
-// ปุ่มลบ: กดครั้งแรกเปลี่ยนข้อความเป็น "ยืนยัน" กดซ้ำภายใน 3 วิ จึงลบจริง
-function confirmTwice(btn,label){if(btn.dataset.armed){return true}btn.dataset.armed="1";const old=btn.textContent;btn.textContent=label;
- setTimeout(()=>{if(btn.isConnected){delete btn.dataset.armed;btn.textContent=old}},3000);return false}
-
 document.addEventListener("change",async e=>{const el=e.target;
- if(el.dataset.rf&&S.view&&S.view.type==="room"){editRoom(r=>{const k=el.dataset.rf;
-  if(k==="wide")r.wide=el.checked;else if(k==="floor"){r.floor=+el.value;L.rooms.splice(L.rooms.indexOf(r),1);L.rooms.push(r)}else r[k]=el.value.trim().slice(0,k==="name"?30:40)||(k==="name"?r.name:"")});return}
- if(el.dataset.ito&&S.view&&S.view.type==="room"&&el.value){const to=el.value;if(L.rooms.find(q=>q.id===to).items.length>=14){toast("ห้องนั้นเต็มแล้ว (สูงสุด 14 ชิ้น)");el.value="";return}editRoom(r=>{const tok=r.items.splice(+el.dataset.ito,1)[0];L.rooms.find(q=>q.id===to).items.push(tok)});return}
  if(el.id==="froom"){S.fRoom=el.value;renderPanel();return}
  if(el.id==="fstat"){S.fStatus=el.value;renderPanel();return}
+ if(el.dataset.rf&&S.view&&S.view.type==="redit"){const next=cloneL(),k=el.dataset.rf,v=el.value.trim();if(k==="name"&&!v)return;next.rooms[S.view.id][k]=v;useLayout(next);renderPanel();return}
  if(el.dataset.status){const t=S.tasks.find(x=>x.id===el.dataset.status);if(t){await saveTask({...t,status:el.value});renderPanel()}}
 });
-document.addEventListener("submit",async e=>{const f=e.target;
- if(f.id==="compose"){e.preventDefault();sendChat($("ctext").value);return}
- if(f.id==="tform"){e.preventDefault();const a=agent(S.view.id),btn=f.querySelector("button");btn.disabled=true;
-  const t=await saveTask({title:$("tt").value.trim(),detail:$("td").value.trim(),due:$("tdue").value,agent:a.id,room:a.room,status:"todo",date:today()+" "+new Date().toLocaleTimeString("en-GB",{timeZone:"Asia/Bangkok",hour:"2-digit",minute:"2-digit"})});
+document.addEventListener("submit",async e=>{const f=e.target,mode=e.submitter&&e.submitter.dataset.mode;e.preventDefault();
+ if(f.id==="tokform"){setTok($("tokin").value.trim());S.api="loading";renderStatus();loadAll();return}
+ if(f.id==="compose"){sendChat($("ctext").value);return}
+ if(f.id==="tform"){const a=agent(S.view.id),btn=f.querySelector("button");btn.disabled=true;
+  const t=await saveTask({title:$("tt").value.trim(),detail:$("td").value.trim(),due:$("tdue").value,agent:a.id,room:a.room,status:"todo",date:stamp()});
   btn.disabled=false;if(t){toast("มอบหมายงานให้ "+a.name+" แล้ว");say(a.id,"รับทราบ!",1800);beep("assign");renderPanel()}return}
- if(f.id==="lform"){e.preventDefault();const btn=f.querySelector("button");btn.disabled=true;
+ if(f.id==="mform"){const ids=[...f.querySelectorAll("input[name=att]:checked")].map(i=>i.value),topic=$("mt").value.trim();
+  if(!ids.length){toast("เลือกผู้เข้าร่วมอย่างน้อย 1 คน");return}startMeeting(S.view.id,topic,ids);return}
+ if(f.id==="lform"){const btn=f.querySelector("button");btn.disabled=true;
   const rec={date:$("ld").value,hours:$("lh").value,project:$("lp").value.trim(),room:$("lr").value,detail:$("ldt").value.trim()};
   const r=await gsPost("saveOfficeLog",rec);btn.disabled=false;
   if(r.ok&&r.id){rec.id=r.id;S.logs.push(rec);renderCounts();renderPanel();toast("บันทึก Log แล้ว")}else toast("บันทึก Log ไม่สำเร็จ");return}
+ if(f.id==="dirform"){const title=$("dtitle").value.trim();if(!title)return;
+  const rec=await save({kind:"directive",room:"lobby",type:$("dlevel").value,project:$("dproj").value,title,detail:$("ddetail").value.trim(),status:"new"});
+  if(!rec)return;f.reset();renderPanel();beep("assign");
+  if(mode==="now")runDirective(rec.id);
+  else{toast("ส่งให้เลขาแล้ว Claude บนเครื่องจะหยิบไปทำรอบถัดไป (/directive)");say("sec","รับคำสั่งแล้ว ส่งต่อให้ Claude");chain("sec",()=>visit("sec","cl","คำสั่งใหม่: "+short(title),"รับทราบ รอบถัดไปทำให้"))}return}
+ if(f.id==="capform"){const text=$("captext").value.trim();if(!text)return;
+  if(mode==="ai"){const pj=[...new Set(S.recs.filter(r=>r.kind==="project").map(r=>r.title))].join(", ");
+   const r=await assist("triage",{text,projects:pj},"sec","AI กำลังแยกงาน…");if(r){$("captext").value="";toast(r.saved?`แยกได้ ${r.saved} รายการ เลขากำลังเอาไปส่งห้องที่เกี่ยวข้อง`:"ไม่พบงานในข้อความ")}}
+  else if(await save({kind:"capture",room:"lobby",title:text.split("\n")[0].slice(0,120),detail:text,status:"open"})){$("captext").value="";toast("บันทึกแล้ว");say("sec","จดไว้แล้ว")}return}
 });
 $("ctext").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();sendChat($("ctext").value)}});
 $("pclose").addEventListener("click",closePanel);
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&S.view)closePanel()});
 
-applyLayout(defaultLayout());SAVED=JSON.stringify(L);sndBtn();loadAll();
+// ── Start ────────────────────────────────────────────────────
+applyLayout(defaultLayout());SAVED=JSON.stringify(L);
+$("efurn").innerHTML=Object.entries(CAT).filter(([k,v])=>!v[3]).map(([k,v])=>`<option value="${k}">${v[0]} (${v[1]}×${v[2]})</option>`).join("");
+buildMap();layout(true);sndBtn();renderAll();loadAll();
+setInterval(poll,45000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)poll()});
+const ro=new ResizeObserver(()=>layout());ro.observe(document.querySelector(".mapwrap"));
+DARK.addEventListener&&DARK.addEventListener("change",draw);
 }
 </script>
 <script src="nav.js" defer></script>
