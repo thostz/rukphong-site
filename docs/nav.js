@@ -21,7 +21,6 @@
     ]},
     { label: 'Consultant Office', open: true, items: [
       P('office.html', 'Office'), P('os.html', 'Mega Project'),
-      A('Q3hJTw6K27BkrnMxwCMaEk', 'Consultant Office (v1)'),
       A('PpRLoEkVwAGSMs5E6yWsZn', 'Consultant Office Mega Project')
     ]},
     { label: 'โปรเจกต์ลูกค้า', open: true, items: [

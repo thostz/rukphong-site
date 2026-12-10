@@ -136,8 +136,8 @@ function doGet(e) {
       case 'portfolios':  data = getPortfolios(); break;
       case 'investments': data = getInvestments(e.parameter.portfolio || ''); break;
       case 'dividends':   data = getDividends(e.parameter.portfolio || '');   break;
-      case 'officechat':  data = getOfficeChat(e.parameter.agent || '');  break;
-      case 'officetasks': data = getOfficeRows('office_task');            break;
+      case 'officechat':  data = getOfficeChat(e.parameter.agent || '', e.parameter.token);  break;
+      case 'officetasks': data = getOfficeRows('office_task').filter(t => _osTokOk(e.parameter.token) || !_isPrjAgent(t.agent)); break;
       case 'officelogs':  data = getOfficeRows('office_log');             break;
       case 'officelayout': data = getOfficeLayout();                      break;
       case 'osrecords':   _osGuard(e.parameter.token); data = getOsRecords(e.parameter.kind || '', e.parameter.room || ''); break;
@@ -198,7 +198,7 @@ function doPost(e) {
       case 'deleteDividend':   deleteById('dividend', record.id);  result = {ok:true}; break;
       // ── Consultant Office (docs/office.html) ──
       case 'agentChat':        result = agentChatApi(record);                        break;
-      case 'clearOfficeChat':  result = clearOfficeChat(record.agent || '');         break;
+      case 'clearOfficeChat':  result = clearOfficeChat(record.agent || '', record.token); break;
       case 'saveOfficeTask':   result = saveOfficeRow('office_task', record);        break;
       case 'deleteOfficeTask': deleteById('office_task', record.id); result = {ok:true}; break;
       case 'saveOfficeLog':    result = saveOfficeRow('office_log', record);         break;
@@ -868,14 +868,21 @@ function saveOfficeRow(type, r) {
   return { ok: true, id };
 }
 
-function getOfficeChat(agent) {
-  const all = getOfficeRows('office_chat');
+// ทีม project ชั้น 4 ของ office (agent id ขึ้นต้นด้วย "prj.") คุยเรื่องลูกค้า — อ่าน/ลบแชทและงานของทีมนี้ต้องใช้ OS token
+function _isPrjAgent(id) { return String(id || '').indexOf('prj.') === 0; }
+function _osTokOk(tok) { const want = P.getProperty('OS_TOKEN'); return !want || String(tok || '') === want; }
+
+function getOfficeChat(agent, tok) {
+  const ok = _osTokOk(tok);
+  if (agent && _isPrjAgent(agent) && !ok) throw new Error('unauthorized: ต้องใส่ OS token');
+  const all = getOfficeRows('office_chat').filter(m => ok || !_isPrjAgent(m.agent));
   if (agent) return all.filter(m => m.agent === agent).slice(-60);
   return all.slice(-80);   // ไม่ระบุ agent = feed แชทล่าสุดทุกคน
 }
 
-function clearOfficeChat(agent) {
+function clearOfficeChat(agent, tok) {
   if (!agent) return { ok: false, error: 'ไม่ระบุ agent' };
+  if (_isPrjAgent(agent) && !_osTokOk(tok)) return { ok: false, error: 'unauthorized: ต้องใส่ OS token' };
   const sh = officeSheet('office_chat');
   const data = sh.getDataRange().getValues();
   for (let i = data.length - 1; i >= 1; i--) {
@@ -923,7 +930,7 @@ function agentChatApi(r) {
       return acc;
     }, []);
 
-    const reply = _geminiChat(String(r.system || '').slice(0, 6000), contents);
+    const reply = _geminiChat(String(r.system || '').slice(0, 16000), contents);   // ห้อง HQ ส่งบริบททุก project มาด้วย
     if (!reply) return { ok: false, error: P.getProperty('GEMINI_API_KEY') ? 'เรียก Gemini ไม่สำเร็จ: ' + _lastGeminiError : 'ยังไม่ได้ตั้ง GEMINI_API_KEY ใน Script Properties' };
 
     if (r.save !== false) {

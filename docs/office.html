@@ -181,7 +181,9 @@ details{margin-top:6px}summary{cursor:pointer;font-size:13px;color:var(--acc);fo
 .tb[aria-pressed=true]{background:var(--acc);color:#fff}
 .tb.pri{background:var(--hot);color:#fff}
 .tb:focus-visible{outline:3px dashed var(--hot);outline-offset:2px}
-body.editing .room{outline:4px dashed var(--warn);outline-offset:3px;cursor:pointer}
+body.editing .room[data-room]{outline:4px dashed var(--warn);outline-offset:3px;cursor:pointer}
+body.editing .room[data-proom]{opacity:.55}
+.pnote{margin:0;padding:12px 14px;border:3px dashed var(--line);background:var(--panel);color:var(--mute);font-size:14px}
 body.editing .st,body.editing .prop.board{cursor:pointer}
 .redit{display:none;margin-left:6px;border:2px solid var(--line);background:#fff;color:#2a2233;font:600 12px 'Noto Sans Thai',sans-serif;padding:1px 8px;cursor:pointer;min-height:28px}
 body.editing .redit{display:inline-block}
@@ -243,7 +245,7 @@ const DEFAULT_ROOMS=[
  {id:"meet",floor:3,name:"MEETING ROOM",sub:"ประชุม · MOM",rw:"#f2e08a",f1:"#9c7a5a",f2:"#8c6c4e",props:["table"]},
  {id:"work",floor:3,name:"WORKSHOP",sub:"Requirement · Fit-gap",rw:"#f5b38a",f1:"#c4ab88",f2:"#b39a78",props:["wb"]},
  {id:"war",floor:3,name:"WAR ROOM",sub:"Go-live · Hypercare",rw:"#f08a7e",f1:"#6e6a78",f2:"#615d6b",props:["alarm","screen"]}];
-const FLOORS={1:"ชั้น 1 · ส่วนกลาง",2:"ชั้น 2 · แผนก",3:"ชั้น 3 · ห้องตามประเภทงาน"};
+const FLOORS={1:"ชั้น 1 · ส่วนกลาง",2:"ชั้น 2 · แผนก",3:"ชั้น 3 · ห้องตามประเภทงาน",4:"ชั้น 4 · ห้องตาม project"};
 let ROOMS=DEFAULT_ROOMS.map(r=>({...r}));
 
 const AGENTS=[
@@ -277,6 +279,69 @@ const AGENTS=[
 const COMMON="\n\nกติกา: ตอบเป็นภาษาไทยเว้นแต่ผู้ใช้เขียนภาษาอังกฤษ ตอบตรงประเด็น กระชับ ใช้ข้อย่อยเมื่อช่วยให้อ่านง่าย (ไม่ใช้ตาราง markdown) ถ้าคำถามไม่ชัดให้ถามกลับก่อน ห้ามเดา ห้ามแต่งตัวเลขหรือข้อเท็จจริงของลูกค้าเอง";
 const STATUS={todo:"ค้าง",inprog:"กำลังทำ",done:"เสร็จ"};
 
+// ── ชั้น 4: ทีมตาม project (ย้ายมาจาก Consultant Office v1) ─────────
+// ห้อง project สร้างจาก record ชนิด "agentctx" ใน OS-ข้อมูล (Google Sheet) อ่านด้วย OS token ตัวเดียวกับหน้า Mega Project
+// ไม่ใส่ชื่อลูกค้า/บริบทไว้ในโค้ด เพราะ repo / GitHub Pages เป็น public
+//  agentctx: title = ชื่อห้อง, project = ชื่อโปรเจกต์ใน Registry, type = ERP | WMS | ERP+WMS,
+//            owner = ชื่อ agent คั่นด้วย , (ตามลำดับตำแหน่ง), detail = บริบท project, status = final (ไม่โผล่เป็นงานค้างใน Mega Project)
+// agent id ขึ้นต้นด้วย "prj." — Apps Script ใช้ prefix นี้กันแชท/งานของทีม project ไว้หลัง OS token
+const PROLES={
+ ceo:{en:"CEO",role:"CEO",say:"ภาพรวมเป็นยังไง?",T:"#1a1a1a",K:"#c9a227",
+  sys:"คุณคือ CEO ของบริษัทที่ปรึกษา ERP/WMS ดูภาพรวมทุก project ช่วยตัดสินใจเชิงกลยุทธ์ จัดลำดับความสำคัญ ประเมินความเสี่ยงต่อธุรกิจและความสัมพันธ์ลูกค้า ประเด็นเชิงพาณิชย์ (non-bill, CR, การเก็บเงิน) และร่างข้อความถึงผู้บริหารฝั่งลูกค้า",
+  ex:["project ไหนเสี่ยงที่สุดตอนนี้","สรุปภาพรวมทุก project 5 บรรทัด","ควรตัดสินใจเรื่อง non-bill ยังไง"]},
+ pmo:{en:"PMO",role:"PMO",say:"ขอ status ทุก project",T:"#2f4b7c",K:"#c9d6ea",
+  sys:"คุณคือ PMO ดูแล governance ของทุก project: รวม status/RAID ข้าม project, ติดตาม milestone, resource, timesheet/non-bill/billing, มาตรฐานรายงาน และเตรียมข้อมูลให้ผู้บริหาร",
+  ex:["ทำตาราง status ทุก project","รวม risk สำคัญข้าม project","ช่วยวางแผน resource สัปดาห์หน้า"]},
+ pm:{en:"PM",role:"Project Manager",say:"วางแผนให้ไหม?",T:"#2f4b7c",K:"#f4f1e8",
+  sys:"คุณคือ Project Manager อาวุโสของ project นี้ ช่วยเรื่องวางแผนโครงการ timeline, milestone, RAID (risk/issue), status report, การจัดการ stakeholder, CR และ cutover/go-live planning",
+  ex:["ร่าง status report รายสัปดาห์","ทำ risk register","next step สัปดาห์นี้มีอะไรบ้าง"]},
+ cerp:{en:"CONSULTANT ERP",role:"ERP Functional Consultant",say:"ถาม process ERP ได้เลย",T:"#1f8a8a",K:"#0f4f4f",
+  sys:"คุณคือ Functional Consultant ด้าน Infor ERP (CloudSuite Industrial/CSIE หรือ M3 ตามระบบของ project นี้) ช่วยเรื่อง business process (P2P, O2C, Inventory, Production, Finance), fit-gap, configuration, ANA-050 และ best practice",
+  ex:["อธิบาย flow O2C","ทำ fit-gap template","ร่าง ANA-050 ส่วน solution"]},
+ cwms:{en:"CONSULTANT WMS",role:"WMS Functional Consultant",say:"ถาม process WMS ได้เลย",T:"#3f8f4f",K:"#1f4f2a",
+  sys:"คุณคือ Functional Consultant ด้าน Infor WMS (CloudSuite WMS / SCE) ช่วยเรื่อง warehouse process (inbound/ASN/receiving/putaway, inventory, allocation/wave/picking, pack/ship), configuration, fit-gap และ best practice",
+  ex:["อธิบาย flow outbound","ตั้งค่า allocation ควรดูอะไร","ทำ fit-gap template"]},
+ terp:{en:"TECHNICAL ERP",role:"ERP Technical Consultant",say:"integration ERP มาเลย",T:"#3c3c46",K:"#d4553b",
+  sys:"คุณคือ Technical Consultant ด้าน Infor ERP (CSIE หรือ M3 ตามระบบของ project นี้) ช่วยเรื่อง integration (Infor ION, BOD, API, EDI), extension/RICE, data migration, SQL, report/form และ troubleshooting",
+  ex:["ร่าง interface spec","checklist data migration","วิเคราะห์ BOD error"]},
+ twms:{en:"TECHNICAL WMS",role:"WMS Technical Consultant",say:"integration WMS มาเลย",T:"#4a4a5a",K:"#e0a43a",
+  sys:"คุณคือ Technical Consultant ด้าน Infor WMS ช่วยเรื่อง integration (ION, BOD, text file กับ SAP/M3, API, AA/IDX), RF screen และ customization, label/report, SQL และ troubleshooting",
+  ex:["ร่าง interface spec","เขียน SQL หายอดคงคลังตาม lot","ไล่ปัญหา interface error"]},
+ train:{en:"TRAINER",role:"Trainer",say:"เตรียมคอร์สให้!",T:"#e0a43a",K:"#fff3d6",
+  sys:"คุณคือ Trainer ด้านระบบ ERP/WMS ของ project นี้ ช่วยออกแบบหลักสูตรอบรม (Super User / End User), training agenda, แบบฝึกหัด, UAT script, quiz และคู่มือผู้ใช้แบบทีละขั้นตอน",
+  ex:["agenda อบรม Super User 2 วัน","UAT script งานรับสินค้า","quiz 10 ข้อหลังอบรม"]},
+ admin:{en:"ADMIN",role:"Project Admin",say:"มีอะไรให้ช่วยคะ",T:"#7a4ea0",K:"#e8dcf5",
+  sys:"คุณคือ Project Admin ของ project นี้ ช่วยงานประสานงาน: นัดประชุม, agenda, MOM, อีเมลถึงลูกค้า, ติดตาม action items, เอกสาร timesheet/billing/การเดินทาง, document control และขัดเกลาภาษาไทย/อังกฤษให้เป็นมืออาชีพ",
+  ex:["ร่างอีเมลนัดประชุม","สรุป MOM จากโน้ตนี้","ทำ action item list"]}};
+const TEAMS={"ERP":["pm","cerp","terp","train","admin"],"WMS":["pm","cwms","twms","train","admin"],"ERP+WMS":["pm","cerp","cwms","terp","twms","train","admin"]};
+const PNAMES=["Alex","Bella","Carl","Dina","Eric","Fay","Gus","Hana","Ian","Jill","Kai","Lily","Max","Nora","Owen","Pia","Ray","Sara","Tom","Uma","Vince","Wendy","Xander","Yuki","Zack","Amy","Ben","Chloe","Dan","Ella","Finn","Grace","Hugo","Ivy","Jack","Kate","Leo","Mia","Nate","Olive","Paul","Quinn","Ruby","Sam"];
+const PFEM=new Set(["Bella","Dina","Fay","Hana","Jill","Lily","Nora","Pia","Sara","Uma","Wendy","Yuki","Amy","Chloe","Ella","Grace","Ivy","Kate","Mia","Olive","Quinn","Ruby"]);
+const PHAIR=["#3b2416","#111","#5a3a22","#8a3b2a","#2a2a3a","#6b3a2a"],PSKIN=["#f1c9a5","#e9b98f","#d9a27a","#f3cfae","#f0c7a0"];
+let PROOMS=[];// ห้องชั้น 4 (ไม่อยู่ใน layout editor)
+const osTok=()=>{try{const v=localStorage.getItem("os.token");return v==null?"":JSON.parse(v)}catch(e){return ""}};
+function buildProjectTeam(recs){
+ for(let i=AGENTS.length-1;i>=0;i--)if(AGENTS[i].proj)AGENTS.splice(i,1);
+ PROOMS=[];if(!recs.length)return;
+ let n=0;const used=new Set();
+ const mk=(rid,rk,name,ri)=>{const R=PROLES[rk],i=n++;name=String(name||"").trim().slice(0,20);
+  if(!name||used.has(name))name=PNAMES.find(x=>!used.has(x))||("Agent "+i);used.add(name);
+  return {id:rid+"."+rk,room:rid,proj:rid,name,en:R.en,role:R.role,say:R.say,sys:R.sys,ex:R.ex,
+   c:pal(PHAIR[i%PHAIR.length],PSKIN[(i*3)%PSKIN.length],R.T,R.K,"#26324a"),hair:PFEM.has(name)?LONG:null,glass:i%3===1}};
+ const hq={id:"prj.hq",name:"HQ",sub:"CEO · PMO — ดูภาพรวมทุก project",rw:"#f2e08a",f1:"#c99a62",f2:"#b98a55",wide:true,hq:true,agents:[]};
+ hq.agents=[mk(hq.id,"ceo","Alex"),mk(hq.id,"pmo","Bella")];PROOMS.push(hq);
+ recs.forEach((x,ri)=>{const type=TEAMS[x.type]?x.type:"WMS",rid="prj."+String(x.id).replace(/[^\w-]/g,""),names=String(x.owner||"").split(",");
+  const fp=FLOORPAIRS[ri%FLOORPAIRS.length];
+  const r={id:rid,name:String(x.title||x.project||"Project").slice(0,30),sub:type.replace("+"," + "),project:x.project||"",ctx:String(x.detail||""),
+   rw:WALLS[(ri+1)%WALLS.length],f1:fp[0],f2:fp[1],agents:[]};
+  r.agents=TEAMS[type].map((rk,k)=>mk(rid,rk,names[k]));PROOMS.push(r)});
+ PROOMS.forEach(r=>AGENTS.push(...r.agents));
+}
+// บริบทที่ส่งไปกับข้อความ: ห้อง project = บริบทห้องนั้น, HQ = ทุกห้อง
+function ctxFor(a){if(!a.proj)return "";const r=PROOMS.find(q=>q.id===a.proj);if(!r)return "";
+ const tail="\nใช้บริบทนี้ประกอบการตอบ ถ้าข้อมูลที่ต้องใช้ไม่มีในบริบทให้ถามผู้ใช้ ห้ามเดา";
+ if(r.hq)return "\n\n[บริบททุก project]\n"+PROOMS.filter(q=>!q.hq).map(q=>"## "+q.name+"\n"+q.ctx).join("\n\n")+tail;
+ return "\n\n[บริบท project: "+r.name+"]\n"+r.ctx+tail}
+
 const TYPING={9:"STTTTKKTTTTS",10:".TTTTKKTTTT.",11:"..TTTTTTTT.."};// arms up = typing frame
 const sprite=(a,frame,cls)=>{const rows=BODY.slice();for(const m of [a.hair,a.cap&&CAP,a.glass&&GLASS,frame==="b"&&TYPING])if(m)for(const k in m)rows[k]=m[k];
  let r="";rows.forEach((row,y)=>[...row].forEach((ch,x)=>{if(ch!==".")r+=`<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="${a.c[ch]||"#000"}"/>`}));
@@ -285,12 +350,12 @@ const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;"
 const fmt=s=>esc(s).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").replace(/^#{1,4}\s*/gm,"");
 const $=id=>document.getElementById(id);
 const agent=id=>AGENTS.find(a=>a.id===id);
-const room=id=>ROOMS.find(r=>r.id===id);
+const room=id=>ROOMS.find(r=>r.id===id)||PROOMS.find(r=>r.id===id);
 const today=()=>new Date(Date.now()+7*36e5).toISOString().slice(0,10);
 function toast(t){const el=$("toast");el.textContent=t;el.classList.add("show");clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove("show"),3500)}
 
 // ── State ────────────────────────────────────────────────────
-const S={tasks:[],logs:[],chats:{},feed:[],busy:{},view:null,tab:"chat",fRoom:"",fStatus:"open"};
+const S={tasks:[],logs:[],chats:{},feed:[],busy:{},view:null,tab:"chat",fRoom:"",fStatus:"open",pst:"loading"};
 
 // ── Building render ──────────────────────────────────────────
 // furniture catalogue: id → [ชื่อ, small?]
@@ -323,7 +388,7 @@ function cleanLayout(x){// trust nothing from storage: unknown ids/colours dropp
   rooms.push({id:def.id,floor:[1,2,3].includes(+r.floor)?+r.floor:def.floor,name:String(r.name||def.name).slice(0,30),sub:String(r.sub==null?def.sub:r.sub).slice(0,40),
    rw:HEX.test(r.rw)?r.rw:def.rw,f1:HEX.test(r.f1)?r.f1:def.f1,f2:HEX.test(r.f2)?r.f2:def.f2,wide:!!r.wide,items,_o:x.rooms.indexOf(r)})}
  rooms.sort((a,b)=>(a._o<0?99:a._o)-(b._o<0?99:b._o));rooms.forEach(r=>delete r._o);
- for(const a of AGENTS)if(!seen.has("agent:"+a.id))(rooms.find(r=>r.id===HOME[a.id])||rooms[0]).items.push("agent:"+a.id);
+ for(const a of AGENTS)if(!a.proj&&!seen.has("agent:"+a.id))(rooms.find(r=>r.id===HOME[a.id])||rooms[0]).items.push("agent:"+a.id);
  if(!seen.has("board"))rooms.find(r=>r.id==="lobby").items.push("board");
  return{v:1,rooms}}
 let L=defaultLayout(),SAVED=JSON.stringify(L);
@@ -335,14 +400,22 @@ function renderBuilding(){
   return `<section class="floor"><h2 class="flabel">${FLOORS[f]}</h2><div class="rooms${rs.filter(r=>!r.wide).length===4?" two":""}">${
   rs.map(r=>`<div class="room${r.wide?" wide":""}" data-room="${r.id}" style="--rw:${r.rw};--f1:${r.f1};--f2:${r.f2}">
    <div class="rwall"><span class="rsign">${esc(r.name)}</span><span class="rsub">${esc(r.sub)}</span><button type="button" class="redit" data-redit="${r.id}">แก้ห้องนี้</button><span class="rcount" data-rcount="${r.id}">0 งาน</span></div>
-   <div class="stage">${r.items.map(t=>t==="board"?propHtml("board"):t.startsWith("agent:")?station(agent(t.slice(6))):propHtml(t.slice(5))).join("")}</div></div>`).join("")}</div></section>`}).join("");
+   <div class="stage">${r.items.map(t=>t==="board"?propHtml("board"):t.startsWith("agent:")?station(agent(t.slice(6))):propHtml(t.slice(5))).join("")}</div></div>`).join("")}</div></section>`}).join("")+projectFloor();
  if(S.view&&S.view.type==="agent")document.querySelector(`.st[data-agent="${S.view.id}"]`)?.classList.add("on");
 }
+function projectFloor(){
+ const msg={loading:"กำลังโหลดทีม project…",auth:"ต้องใช้ OS token: เปิดหน้า Mega Project แล้วใส่ token ครั้งเดียว (เครื่องนี้จะจำไว้) แล้วกลับมารีเฟรชหน้านี้",
+  old:"Apps Script ยังไม่รองรับ — deploy Code.gs เวอร์ชันใหม่ก่อน",down:"โหลดทีม project จาก Google Sheet ไม่ได้",
+  none:"ยังไม่มีห้อง project — เพิ่ม record ชนิด agentctx ใน OS-ข้อมูล (หนึ่ง record ต่อหนึ่งห้อง)"}[S.pst];
+ if(!PROOMS.length||msg&&S.pst!=="ok")return `<section class="floor"><h2 class="flabel">${FLOORS[4]}</h2><p class="pnote">${esc(msg||"")}</p></section>`;
+ return `<section class="floor"><h2 class="flabel">${FLOORS[4]}</h2><div class="rooms">${PROOMS.map(r=>`<div class="room${r.wide?" wide":""}" data-proom="${esc(r.id)}" style="--rw:${r.rw};--f1:${r.f1};--f2:${r.f2}">
+  <div class="rwall"><span class="rsign">${esc(r.name)}</span><span class="rsub">${esc(r.sub)}</span><span class="rcount" data-rcount="${esc(r.id)}">0 งาน</span></div>
+  <div class="stage">${r.agents.map(station).join("")}</div></div>`).join("")}</div></section>`}
 function renderCounts(){
  const open=S.tasks.filter(t=>t.status!=="done");
  AGENTS.forEach(a=>{const n=open.filter(t=>t.agent===a.id).length,b=document.querySelector(`[data-badge="${a.id}"]`);if(b){b.textContent=n;b.classList.toggle("show",n>0)}
   document.querySelector(`.st[data-agent="${a.id}"]`)?.classList.toggle("wait",S.tasks.some(t=>t.agent===a.id&&t.status==="todo"))});
- ROOMS.forEach(r=>{const el=document.querySelector(`[data-rcount="${r.id}"]`);if(el)el.textContent=open.filter(t=>t.room===r.id).length+" งาน"});
+ [...ROOMS,...PROOMS].forEach(r=>{const el=document.querySelector(`[data-rcount="${r.id}"]`);if(el)el.textContent=open.filter(t=>t.room===r.id).length+" งาน"});
  const wk=weekHours();
  $("stats").innerHTML=`<div class="stat hot"><b>${S.tasks.filter(t=>t.status==="todo").length}</b><span>งานค้าง</span></div>
   <div class="stat warn"><b>${S.tasks.filter(t=>t.status==="inprog").length}</b><span>กำลังทำ</span></div>
@@ -406,8 +479,12 @@ async function saveLayout(){const b=$("lsave");b.disabled=true;const r=await gsP
 
 // ── Data ─────────────────────────────────────────────────────
 async function loadAll(){
- const [t,l,lay]=await Promise.all([gsGet("officetasks"),gsGet("officelogs"),gsGet("officelayout")]);
+ const tk=osTok();
+ const [t,l,lay,px]=await Promise.all([gsGet("officetasks",{token:tk}),gsGet("officelogs"),gsGet("officelayout"),gsGet("osrecords",{kind:"agentctx",token:tk})]);
  if(t.ok)S.tasks=t.data||[];if(l.ok)S.logs=l.data||[];
+ if(px&&px.ok&&Array.isArray(px.data)){buildProjectTeam(px.data.filter(x=>x.kind==="agentctx"));S.pst=PROOMS.length?"ok":"none"}
+ else{buildProjectTeam([]);S.pst=px&&px.ok?"old":px&&/unauthorized/.test(px.error||"")?"auth":"down"}
+ if(!(lay.ok&&lay.data)||document.body.classList.contains("editing"))renderBuilding();
  if(lay.ok&&lay.data&&!document.body.classList.contains("editing")){applyLayout(lay.data);SAVED=JSON.stringify(L)}
  if(!t.ok||!l.ok)toast("โหลดข้อมูลจาก Google Sheet ไม่ได้ — ตรวจว่า deploy Apps Script เวอร์ชันใหม่แล้ว");
  renderCounts();if(S.view)renderPanel();
@@ -419,9 +496,9 @@ async function saveTask(t){const r=await gsPost("saveOfficeTask",t);if(!r.ok||!r
 function openAgent(id){S.view={type:"agent",id};S.tab="chat";
  document.querySelectorAll(".st").forEach(s=>s.classList.toggle("on",s.dataset.agent===id));
  $("app").classList.add("open");renderPanel();
- if(!S.chats[id]){S.chats[id]=null;gsGet("officechat",{agent:id}).then(r=>{S.chats[id]=r.ok?r.data||[]:[];if(!r.ok)toast("โหลดประวัติแชทไม่ได้");if(S.view&&S.view.id===id)renderPanel()})}}
+ if(!S.chats[id]){S.chats[id]=null;gsGet("officechat",{agent:id,token:osTok()}).then(r=>{S.chats[id]=r.ok?r.data||[]:[];if(!r.ok)toast("โหลดประวัติแชทไม่ได้");if(S.view&&S.view.id===id)renderPanel()})}}
 function openAct(){S.view={type:"act"};S.tab="tasks";document.querySelectorAll(".st").forEach(s=>s.classList.remove("on"));$("app").classList.add("open");renderPanel();
- gsGet("officechat").then(r=>{if(r.ok){S.feed=r.data||[];if(S.view&&S.view.type==="act"&&S.tab==="feed")renderPanel()}})}
+ gsGet("officechat",{token:osTok()}).then(r=>{if(r.ok){S.feed=r.data||[];if(S.view&&S.view.type==="act"&&S.tab==="feed")renderPanel()}})}
 function closePanel(){S.view=null;$("app").classList.remove("open");document.querySelectorAll(".st").forEach(s=>s.classList.remove("on"))}
 function setTabs(list){$("ptabs").innerHTML=list.map(([k,t])=>`<button class="tab" role="tab" type="button" data-tab="${k}" aria-selected="${S.tab===k}">${t}</button>`).join("")}
 
@@ -468,7 +545,7 @@ function renderAllTasks(){
  let list=S.tasks.slice().reverse();
  if(S.fRoom)list=list.filter(t=>t.room===S.fRoom);
  if(S.fStatus==="open")list=list.filter(t=>t.status!=="done");else if(S.fStatus)list=list.filter(t=>t.status===S.fStatus);
- $("pbody").innerHTML=`<div class="filters"><select id="froom" aria-label="ห้อง"><option value="">ทุกห้อง</option>${ROOMS.map(r=>`<option value="${r.id}"${S.fRoom===r.id?" selected":""}>${esc(r.name)}</option>`).join("")}</select>
+ $("pbody").innerHTML=`<div class="filters"><select id="froom" aria-label="ห้อง"><option value="">ทุกห้อง</option>${[...ROOMS,...PROOMS].map(r=>`<option value="${esc(r.id)}"${S.fRoom===r.id?" selected":""}>${esc(r.name)}</option>`).join("")}</select>
   <select id="fstat" aria-label="สถานะ">${[["open","ยังไม่เสร็จ"],["","ทั้งหมด"],["todo","ค้าง"],["inprog","กำลังทำ"],["done","เสร็จ"]].map(([k,v])=>`<option value="${k}"${S.fStatus===k?" selected":""}>${v}</option>`).join("")}</select></div>
   ${list.length?list.map(t=>taskCard(t,true)).join(""):'<p class="empty">ไม่มีงานตามตัวกรองนี้ — มอบหมายงานได้โดยคลิกตัวละครแล้วไปแท็บ "งานที่มอบหมาย"</p>'}`}
 
@@ -498,7 +575,7 @@ async function sendChat(text){const v=S.view;if(!v||v.type!=="agent")return;cons
  text=text.trim();if(!text||S.busy[a.id]||!Array.isArray(S.chats[a.id]))return;
  const h=S.chats[a.id];const history=h.filter(m=>!m.err).slice(-16).map(m=>({role:m.role,content:m.content}));
  h.push({role:"user",content:text});$("ctext").value="";S.busy[a.id]=true;renderCounts();renderPanel();
- const r=await gsPost("agentChat",{agent:a.id,room:a.room,system:a.sys+COMMON,history,text});
+ const r=await gsPost("agentChat",{agent:a.id,room:a.room,system:a.sys+COMMON+ctxFor(a),history,text});
  S.busy[a.id]=false;
  if(r.ok&&r.reply){h.push({role:"assistant",content:r.reply});say(a.id,"ตอบแล้ว!",1800);beep("msg")}
  else{h.push({role:"assistant",content:r.error||"ติดต่อ Apps Script ไม่ได้ — ตรวจว่า deploy เวอร์ชันใหม่แล้ว",err:true});oops(a.id);beep("err")}
@@ -508,7 +585,7 @@ async function runTask(id){const t=S.tasks.find(x=>x.id===id);if(!t)return;const
  const key="task:"+id;if(S.busy[key])return;S.busy[key]=true;S.busy[a.id]=true;renderCounts();
  await saveTask({...t,status:"inprog"});renderPanel();
  const text=`[งานที่ได้รับมอบหมาย]\nงาน: ${t.title}\n${t.detail?"รายละเอียด/ข้อมูลประกอบ:\n"+t.detail+"\n":""}${t.due?"กำหนดส่ง: "+t.due+"\n":""}\nทำงานนี้และส่งผลงานที่ใช้ได้จริง ถ้าข้อมูลไม่พอ ให้ระบุว่าต้องการข้อมูลอะไรเพิ่ม`;
- const r=await gsPost("agentChat",{agent:a.id,room:a.room,system:a.sys+COMMON,history:[],text,save:false});
+ const r=await gsPost("agentChat",{agent:a.id,room:a.room,system:a.sys+COMMON+ctxFor(a),history:[],text,save:false});
  S.busy[key]=false;S.busy[a.id]=false;
  const cur=S.tasks.find(x=>x.id===id)||t;
  if(r.ok&&r.reply){await saveTask({...cur,status:"done",result:r.reply});toast(`${a.name} ส่งผลงานแล้ว`);celebrate(a.id);beep("done")}
@@ -523,7 +600,8 @@ document.addEventListener("click",async e=>{const el=e.target;
  if(el.closest("#lcancel")){applyLayout(JSON.parse(SAVED));setEditing(false);return}
  if(el.closest("#lreset")){applyLayout(defaultLayout());if(S.view&&S.view.type==="room")renderPanel();toast("คืนค่าเริ่มต้นแล้ว — กด บันทึก layout เพื่อเก็บ");return}
  if(document.body.classList.contains("editing")){
-  const rm=el.closest("[data-redit]")||el.closest(".room");if(rm){openRoomEdit(rm.dataset.redit||rm.dataset.room);return}
+  const rm=el.closest("[data-redit]")||el.closest(".room[data-room]");if(rm){openRoomEdit(rm.dataset.redit||rm.dataset.room);return}
+  if(el.closest("[data-proom]"))return;
   const b=el.closest("[data-rmove],[data-rw],[data-rfl],[data-imove],[data-idel],[data-iadd]");
   if(b&&S.view&&S.view.type==="room"){editRoom(r=>{
    if(b.dataset.rmove){const same=L.rooms.filter(q=>q.floor===r.floor),j=same.indexOf(r)+(+b.dataset.rmove),o=same[j];if(o){const a=L.rooms.indexOf(r),c=L.rooms.indexOf(o);L.rooms[a]=o;L.rooms[c]=r}}
@@ -535,7 +613,7 @@ document.addEventListener("click",async e=>{const el=e.target;
  }
  const st=el.closest(".st");if(st){openAgent(st.dataset.agent);return}
  if(el.closest("[data-act]")){openAct();return}
- const tab=el.closest("[data-tab]");if(tab){S.tab=tab.dataset.tab;renderPanel();if(S.tab==="feed")gsGet("officechat").then(r=>{if(r.ok){S.feed=r.data||[];if(S.tab==="feed")renderPanel()}});return}
+ const tab=el.closest("[data-tab]");if(tab){S.tab=tab.dataset.tab;renderPanel();if(S.tab==="feed")gsGet("officechat",{token:osTok()}).then(r=>{if(r.ok){S.feed=r.data||[];if(S.tab==="feed")renderPanel()}});return}
  const ex=el.closest("[data-ex]");if(ex){$("ctext").value=ex.dataset.ex;$("ctext").focus();return}
  const run=el.closest("[data-run]");if(run){runTask(run.dataset.run);return}
  const go=el.closest("[data-goto]");if(go&&agent(go.dataset.goto)){openAgent(go.dataset.goto);return}
@@ -544,7 +622,7 @@ document.addEventListener("click",async e=>{const el=e.target;
   if(r.ok){S.tasks=S.tasks.filter(t=>t.id!==id);renderCounts();renderPanel()}else toast("ลบไม่สำเร็จ");return}
  const dl=el.closest("[data-dellog]");if(dl){if(!confirmTwice(dl,"ยืนยันลบ?"))return;const id=dl.dataset.dellog;const r=await gsPost("deleteOfficeLog",{id});
   if(r.ok){S.logs=S.logs.filter(l=>l.id!==id);renderCounts();renderPanel()}else toast("ลบไม่สำเร็จ");return}
- if(el.closest("[data-clear]")){const b=el.closest("[data-clear]");if(!confirmTwice(b,"ยืนยันล้างแชท?"))return;const id=S.view.id;const r=await gsPost("clearOfficeChat",{agent:id});
+ if(el.closest("[data-clear]")){const b=el.closest("[data-clear]");if(!confirmTwice(b,"ยืนยันล้างแชท?"))return;const id=S.view.id;const r=await gsPost("clearOfficeChat",{agent:id,token:osTok()});
   if(r.ok){S.chats[id]=[];renderPanel()}else toast("ล้างแชทไม่สำเร็จ");return}
 });
 // ปุ่มลบ: กดครั้งแรกเปลี่ยนข้อความเป็น "ยืนยัน" กดซ้ำภายใน 3 วิ จึงลบจริง
