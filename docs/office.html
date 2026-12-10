@@ -52,36 +52,24 @@ button{font:inherit;color:inherit}
 .banner{margin:0 max(2.5vw,12px) 8px;padding:10px 12px;border:3px solid var(--hot);background:var(--panel);font-size:14px}
 .banner form{display:flex;gap:6px;margin-top:8px}
 
-/* ── map ── */
+/* ── map (isometric) ── */
 .mapwrap{overflow-x:auto;padding:4px max(2.5vw,12px) 28px}
-.map{position:relative;margin:0 auto;box-shadow:6px 6px 0 var(--shadow)}
-.map canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}
+.map{position:relative;margin:0 auto}
+.map canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges}
+#cv2{pointer-events:none}
+@media(prefers-color-scheme:dark){.map canvas{filter:brightness(.8) saturate(.92)}}
 body.editing .map{cursor:crosshair}
 .hs{position:absolute;background:none;border:0;padding:0;cursor:pointer;z-index:2}
 .hs:focus-visible,.ag:focus-visible,.rs:focus-visible{outline:3px dashed var(--hot);outline-offset:2px}
-.hs:hover{background:#fff3}
-.rs{position:absolute;z-index:3;display:flex;align-items:center;gap:4px;white-space:nowrap;overflow:hidden;background:none;border:0;padding:0;cursor:pointer}
-.rs b{font:700 var(--fs,10px)/1 Silkscreen,monospace;color:#fff;background:var(--acc);padding:2px 5px;letter-spacing:.5px;overflow:hidden;text-overflow:ellipsis}
-.rs span{font:700 var(--fs,10px)/1 Silkscreen,monospace;background:#fff;color:#2a2233;border:2px solid var(--line);padding:1px 4px;flex:none}
+.hs:hover{background:#fff2}
+.rs{position:absolute;z-index:6;display:flex;align-items:center;gap:4px;white-space:nowrap;background:none;border:0;padding:0;cursor:pointer;transform:translate(-50%,-100%)}
+.rs b{font:700 var(--fs,10px)/1 Silkscreen,monospace;color:#fff;background:var(--acc);padding:3px 6px;letter-spacing:.5px;border:2px solid var(--line)}
+.rs span{font:700 var(--fs,10px)/1 Silkscreen,monospace;background:#fff;color:#2a2233;border:2px solid var(--line);padding:2px 4px;flex:none}
 .rs span.late{background:var(--hot);color:#fff}
-.np{position:absolute;z-index:4;transform:translateX(-50%);white-space:nowrap;background:var(--panel);border:2px solid var(--line);padding:0 5px;
- font:600 var(--fs,10px)/1.4 'Noto Sans Thai',sans-serif;pointer-events:none}
-.ag{position:absolute;background:none;border:0;padding:0;cursor:pointer;transition:left .09s linear,top .09s linear}
-.map.nojump .ag{transition:none}
-.ag .bob{position:absolute;inset:0;animation:bob 1.6s steps(2) infinite}
-.ag .bob svg{position:absolute;inset:0;width:100%;height:100%;display:block}
-.ag .fb{opacity:0}
-.ag.flip .bob{transform:scaleX(-1)}
-@keyframes bob{50%{translate:0 -6%}}
-.ag.walk .bob{animation-duration:.3s}
-/* states (Pixel Agents idea): typing · done · waiting · error · carrying */
-.ag.busy .bob{animation:none}
-.ag.busy .fa{animation:fa .32s steps(1) infinite}.ag.busy .fb{animation:fb .32s steps(1) infinite}
-@keyframes fa{50%{opacity:0}}@keyframes fb{50%{opacity:1}}
-.ag.done .bob{animation:jump .42s steps(3) 4}
-@keyframes jump{50%{translate:0 -28%}}
-.ag.err{animation:shake .1s steps(2) 8}
-@keyframes shake{50%{translate:3px 0}}
+.np{position:absolute;z-index:4;transform:translate(-50%,0);white-space:nowrap;background:var(--panel);border:2px solid var(--line);padding:0 4px;
+ font:600 calc(var(--fs,10px) - 1px)/1.35 'Noto Sans Thai',sans-serif;pointer-events:none;opacity:.92}
+.ag{position:absolute;background:none;border:0;padding:0;cursor:pointer}
+/* character states are drawn on the canvas (typing frames, jump, shake, walk bob); these are the DOM extras */
 .exc{position:absolute;left:50%;top:-34%;margin-left:-.5em;display:none;background:#ffd23f;border:2px solid var(--line);
  font:700 10px/1.3 Silkscreen,monospace;color:#2a2233;padding:0 3px;animation:exc 1s steps(2) infinite}
 .ag.wait:not(.busy):not(.talk) .exc{display:block}
@@ -89,7 +77,6 @@ body.editing .map{cursor:crosshair}
 .paper{position:absolute;right:-28%;top:28%;width:46%;height:40%;background:#fff;border:2px solid var(--line);display:none}
 .paper::before{content:"";position:absolute;left:18%;right:18%;top:28%;height:2px;background:#8a8f9c;box-shadow:0 4px 0 #8a8f9c}
 .ag.carry .paper{display:block}
-.ag.on::after{content:"";position:absolute;left:10%;right:10%;bottom:-8%;height:14%;background:var(--acc);opacity:.6;z-index:-1}
 .ag.pick{outline:3px dashed var(--warn);outline-offset:3px}
 .badge{position:absolute;right:-12%;top:-4%;background:var(--hot);color:#fff;border:2px solid var(--line);font:700 10px/1.2 Silkscreen,monospace;padding:0 4px;display:none}
 .badge.show{display:block}
@@ -175,14 +162,14 @@ details{margin-top:6px}summary{cursor:pointer;font-size:13px;color:var(--acc);fo
 .sw button{width:34px;height:34px;border:3px solid var(--line);cursor:pointer;padding:0}
 .sw button[aria-pressed=true]{outline:3px solid var(--hot);outline-offset:2px}
 @media(max-width:600px){.stats{margin-left:0}.frm .row{grid-template-columns:minmax(0,1fr)}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(prefers-reduced-motion:reduce){.ag .bob,.ag.busy .fa,.ag.busy .fb,.exc,.ag.err,.ag.done .bob{animation:none!important}.ag{transition:none}}
+@media(prefers-reduced-motion:reduce){.exc{animation:none!important}}
 </style>
 </head>
 <body>
 <div class="app" id="app">
   <main>
     <header class="facade">
-      <div class="sign"><h1>CONSULTANT OFFICE</h1><p>Mega Project แบบออฟฟิศมีชีวิต · 13 ห้อง เชื่อมด้วยทางเดิน</p></div>
+      <div class="sign"><h1>CONSULTANT OFFICE</h1><p>Mega Project แบบออฟฟิศมีชีวิต · isometric 13 ห้อง เชื่อมด้วยทางเดิน</p></div>
       <div class="stats" id="stats"></div>
       <div class="tools">
         <button class="tb" id="sndbtn" type="button" aria-pressed="false">เสียง: ปิด</button>
@@ -198,9 +185,9 @@ details{margin-top:6px}summary{cursor:pointer;font-size:13px;color:var(--acc);fo
       <span id="ehint">คลิกพื้นห้องเพื่อวาง · คลิกป้ายห้องเพื่อเปลี่ยนชื่อ/สีพื้น</span>
     </div>
     <div class="bar"><span id="status"></span><span class="sp"></span><span>คลิกตัวละคร = คุย/สั่งงาน · คลิกป้ายห้อง = ดูงานจริงของห้อง · บอร์ดใน Lobby = Activities</span>
-      <button class="tb" id="refresh" type="button">รีเฟรช</button></div>
+      <span class="tools"><button class="tb" id="zout" type="button" aria-label="ซูมออก">−</button><button class="tb" id="zin" type="button" aria-label="ซูมเข้า">+</button><button class="tb" id="refresh" type="button">รีเฟรช</button></span></div>
     <div class="banner" id="banner" hidden></div>
-    <div class="mapwrap"><div class="map" id="map"><canvas id="cv" aria-label="แผนผังออฟฟิศ"></canvas></div></div>
+    <div class="mapwrap"><div class="map" id="map"><canvas id="cv" aria-label="แผนผังออฟฟิศ"></canvas><canvas id="cv2" aria-hidden="true"></canvas></div></div>
   </main>
   <aside class="panel" id="panel" aria-label="แผงด้านข้าง">
     <div class="ph"><div class="av" id="pav"></div><div><h2 id="pname"></h2><small id="psub"></small></div><span class="sp"></span>
@@ -401,59 +388,130 @@ function bfs(from,goal){const prev=new Map([[k2(...from),null]]),q=[from];
 
 // ── State ────────────────────────────────────────────────────
 const S={tasks:[],logs:[],chats:{},feed:[],recs:[],api:"loading",busy:{},view:null,tab:"chat",fRoom:"",fStatus:"open",apprTab:"pending",
- t:24,pos:{},target:{},walking:{},qn:{},prev:null,own:new Set(),pick:null,updated:""};
+ k:1,zoom:1,dp:{},hover:null,pos:{},target:{},walking:{},qn:{},prev:null,own:new Set(),pick:null,updated:""};
 const Q={};
 function chain(id,fn){S.qn[id]=(S.qn[id]||0)+1;const p=(Q[id]||Promise.resolve()).then(fn).catch(e=>console.warn(e)).finally(()=>{S.qn[id]--});Q[id]=p;return p}
 const editing=()=>document.body.classList.contains("editing");
 
-// ── Canvas: floors, walls, doors, furniture ──────────────────
+// ── Isometric pixel renderer ─────────────────────────────────
+// A tile is a 16×8 diamond (2:1). Everything is drawn at this small internal size on two canvases and scaled up with
+// image-rendering:pixelated, so edges stay crisp pixels: #cv = floors, walls, furniture (redrawn only when the layout
+// changes); #cv2 = characters, each followed by whatever stands in front of it (clipped to the sprite) so desks and
+// front walls hide legs correctly. DOM buttons and labels sit on top for clicks, focus and text.
+const TW=16,TH=8,WALLH=14,WALLLO=4,PADX=14,PADT=40,PADB=12;
+const CW=(W+H)*TW/2+PADX*2,CH=(W+H)*TH/2+PADT+PADB,OX=H*TW/2+PADX,OY=PADT;
+const iso=(x,y,z=0)=>[OX+(x-y)*TW/2,OY+(x+y)*TH/2-z];
+function shade(hex,f){const n=parseInt(hex.slice(1),16),c=[n>>16,n>>8&255,n&255].map(v=>Math.max(0,Math.min(255,Math.round(v*f))));return "#"+c.map(v=>v.toString(16).padStart(2,"0")).join("")}
+// scanline fill so polygon edges are whole pixels (no antialiasing)
+function poly(c,pts,col){c.fillStyle=col;let y0=1e9,y1=-1e9;for(const p of pts){if(p[1]<y0)y0=p[1];if(p[1]>y1)y1=p[1]}
+ for(let y=Math.floor(y0);y<Math.ceil(y1);y++){const yc=y+.5,xs=[];
+  for(let i=0;i<pts.length;i++){const a=pts[i],b=pts[(i+1)%pts.length];if((a[1]<=yc&&b[1]>yc)||(b[1]<=yc&&a[1]>yc))xs.push(a[0]+(yc-a[1])*(b[0]-a[0])/(b[1]-a[1]))}
+  if(xs.length<2)continue;const xa=Math.round(Math.min(...xs)),xb=Math.round(Math.max(...xs));if(xb>xa)c.fillRect(xa,y,xb-xa,1)}}
+// box on footprint x..x+w, y..y+d (tiles), from height z0 to z0+hz (px). top / left-front / right-front colours
+function box(c,x,y,w,d,z0,hz,top,left,right){const z1=z0+hz;
+ const A=iso(x,y,z1),B=iso(x+w,y,z1),C=iso(x+w,y+d,z1),D=iso(x,y+d,z1);
+ if(hz>0){poly(c,[D,C,iso(x+w,y+d,z0),iso(x,y+d,z0)],left||shade(top,.8));poly(c,[C,B,iso(x+w,y,z0),iso(x+w,y+d,z0)],right||shade(top,.62))}
+ poly(c,[A,B,C,D],top)}
+const tri=(c,x,y,w,d,z0,hz,col)=>box(c,x,y,w,d,z0,hz,col,shade(col,.8),shade(col,.62));
+const DRAW={
+ desk:(c,f)=>{tri(c,f.x+.1,f.y+.15,f.w-.2,f.h-.3,0,7,"#a8714a");tri(c,f.x+f.w/2-.32,f.y+.22,.64,.16,7,7,"#2a2a33");
+  tri(c,f.x+f.w/2-.26,f.y+.36,.52,.03,8,5,f.agent==="cl"?"#e07a4a":"#3fb0b0");tri(c,f.x+f.w-.55,f.y+.45,.22,.22,7,2,"#f4f1e8")},
+ table:(c,f)=>{tri(c,f.x+.12,f.y+.12,f.w-.24,f.h-.24,0,7,"#a8714a");tri(c,f.x+.8,f.y+.6,.5,.4,7,1,"#f4f1e8");tri(c,f.x+f.w-1.3,f.y+f.h-1,.5,.4,7,1,"#f4f1e8")},
+ plant:(c,f)=>{tri(c,f.x+.3,f.y+.3,.4,.4,0,5,"#c96a3f");tri(c,f.x+.16,f.y+.16,.68,.68,5,8,"#4fae5a");tri(c,f.x+.32,f.y+.32,.36,.36,13,3,"#6cc477")},
+ sofa:(c,f)=>{tri(c,f.x+.05,f.y+.05,f.w-.1,.28,0,10,"#5a6fb0");tri(c,f.x+.05,f.y+.33,f.w-.1,f.h-.43,0,4,"#7286c4")},
+ rack:(c,f)=>{tri(c,f.x+.15,f.y+.15,f.w-.3,f.h-.3,0,24,"#4a4a58");for(let i=0;i<6;i++)tri(c,f.x+.35+(i%2)*.6,f.y+f.h-.16,.3,.02,4+Math.floor(i/2)*6,2,i%3?"#33cc66":"#ffcc33")},
+ gantt:(c,f)=>{tri(c,f.x+.05,f.y+.05,f.w-.1,.2,3,15,"#ffffff");[["#1f8a8a",.2,14,.8],["#d98a1e",.6,11,.9],["#d4553b",1,8,.7],["#2e9a57",.5,5,1]].forEach(([col,x0,z,l])=>tri(c,f.x+x0,f.y+.26,l,.02,z,2,col))},
+ proj:(c,f)=>{tri(c,f.x+.05,f.y+.05,f.w-.1,.18,4,14,"#f4f4f0");tri(c,f.x+.6,f.y+.24,f.w-1.2,.02,7,8,"#7cc4c4")},
+ board:(c,f)=>{tri(c,f.x+.05,f.y+.05,f.w-.1,.24,2,16,"#c48a4a");["#fff6a8","#a8e6ff","#ffc2d1","#c8f5c0"].forEach((col,i)=>tri(c,f.x+.3+(i%2)*.75,f.y+.3,.5,.02,5+Math.floor(i/2)*6,4,col))},
+ wb:(c,f)=>{tri(c,f.x+.05,f.y+.05,f.w-.1,.18,4,13,"#fdfdf8");tri(c,f.x+.4,f.y+.24,f.w*.45,.02,12,1,"#2f6fd0");tri(c,f.x+.4,f.y+.24,f.w*.3,.02,9,1,"#d0402f")},
+ screens:(c,f)=>{for(let i=0;i<f.w;i++){tri(c,f.x+i+.1,f.y+.05,.8,.16,4,10,"#223");tri(c,f.x+i+.25,f.y+.22,.5,.02,8,1,"#33cc66");tri(c,f.x+i+.25,f.y+.22,.35,.02,11,1,"#33cc66")}
+  tri(c,f.x+f.w-.4,f.y+.08,.25,.2,14,3,"#e0553b")},
+ shelf:(c,f)=>{tri(c,f.x+.05,f.y+.05,f.w-.1,.45,0,18,"#7a4e2f");["#d4553b","#2f6fd0","#e0a43a","#2e9a57","#7a4ea0","#1f8a8a"].forEach((col,i)=>tri(c,f.x+.2+(i%3)*.55,f.y+.52,.4,.02,3+Math.floor(i/3)*8,6,col))},
+ cooler:(c,f)=>{tri(c,f.x+.25,f.y+.25,.5,.5,0,9,"#e8eef2");tri(c,f.x+.32,f.y+.32,.36,.36,9,6,"#8fd3f4")},
+ printer:(c,f)=>{tri(c,f.x+.1,f.y+.2,f.w-.2,f.h-.4,0,6,"#d7d7de");tri(c,f.x+.5,f.y+.3,f.w-1,.3,6,1,"#ffffff")},
+ coffee:(c,f)=>{tri(c,f.x+.2,f.y+.2,.6,.6,0,11,"#3a3a46");tri(c,f.x+.3,f.y+.81,.4,.02,7,3,"#d4553b")},
+ lamp:(c,f)=>{tri(c,f.x+.45,f.y+.45,.1,.1,0,15,"#2a2233");tri(c,f.x+.22,f.y+.22,.56,.56,15,4,"#ffd23f")}};
 const DARK=matchMedia("(prefers-color-scheme: dark)");
-function draw(){const t=S.t,cv=$("cv"),c=cv.getContext("2d");cv.width=W*t;cv.height=H*t;c.imageSmoothingEnabled=false;
- const o=Math.max(1,Math.round(t/12)),R=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h))};
- const box=(x,y,w,h,fill,edge)=>{R(x,y,w,h,"#2a2233");R(x+o,y+o,w-2*o,h-2*o,fill);if(edge)R(x+o,y+o,w-2*o,Math.max(o,h*.22),edge)};
- for(let y=0;y<H;y++)for(let x=0;x<W;x++){const g=G[y][x],px=x*t,py=y*t;
-  if(g===1){const r=room(RID[y][x]);R(px,py,t,t,y%2?r.f2:r.f1);R(px,py+t-o,t,o,"#0001")}
-  else if(g===2||g===3){R(px,py,t,t,(x+y)%2?"#d6cebd":"#cdc4b1");if(g===3){R(px,py,o*2,t,"#7a5a3b");R(px+t-o*2,py,o*2,t,"#7a5a3b")}}
-  else{R(px,py,t,t,"#2a2233");R(px,py,t,t*.35,"#4a3f58")}}
- for(const cy of [10,22])R(t,(cy+.35)*t,(W-2)*t,1.3*t,"#b9605022");
- for(const f of FURN){const x=f.x*t,y=f.y*t,w=f.w*t,h=f.h*t;
-  if(f.k==="desk"){box(x+o,y+t*.1,w-2*o,h*.8,"#8a5a3b","#a8714a");const mx=x+w/2-t*.42;box(mx,y-t*.25,t*.84,t*.55,f.agent==="cl"?"#c96442":"#1f8a8a");if(f.agent!=="cl")R(x+w-t*.6,y+t*.18,t*.28,t*.28,"#fff")}
-  else if(f.k==="table")box(x+o,y+o,w-2*o,h-2*o,"#8a5a3b","#a8714a");
-  else if(f.k==="plant"){box(x+t*.25,y+t*.5,t*.5,t*.48,"#b5562f");box(x+t*.08,y+t*.02,t*.84,t*.6,"#3f9a4a","#5cb866")}
-  else if(f.k==="sofa")box(x+o,y+t*.15,w-2*o,h*.8,"#5a6fb0","#7286c4");
-  else if(f.k==="rack"){box(x+t*.4,y,t*1.2,h,"#3a3a46");for(let i=0;i<6;i++)R(x+t*.6,y+t*.25+i*t*.28,t*.8,o*2,i%3?"#3c6":"#fc3")}
-  else if(f.k==="gantt"){box(x,y+t*.1,w,h*.85,"#fff");[["#1f8a8a",.1,.2,.8],["#d98a1e",.5,.4,.9],["#d4553b",.8,.6,.8],["#2e9a57",.4,.8,1]].forEach(([col,x0,yy,len])=>R(x+w*x0*.6,y+h*yy*.8,w*.35*len,t*.18,col))}
-  else if(f.k==="proj"){box(x,y,w,h*.9,"#f4f4f0");R(x+t*.4,y+t*.2,w*.45,h*.5,"#1f8a8a88")}
-  else if(f.k==="board"){box(x,y,w,h,"#c48a4a","#a06a33");["#fff6a8","#a8e6ff","#ffc2d1","#c8f5c0"].forEach((col,i)=>box(x+t*.2+(i%2)*t*.85,y+t*.45+Math.floor(i/2)*t*.7,t*.6,t*.5,col))}
-  else if(f.k==="wb"){box(x,y,w,h*.9,"#fdfdf8");R(x+t*.4,y+t*.3,w*.5,o*2,"#2f6fd0");R(x+t*.4,y+t*.55,w*.35,o*2,"#d0402f")}
-  else if(f.k==="screens"){for(let i=0;i<f.w;i++){box(x+i*t+o,y,t-2*o,h*.8,"#132");R(x+i*t+t*.25,y+t*.25,t*.5,o*2,"#3c6");R(x+i*t+t*.25,y+t*.45,t*.35,o*2,"#3c6")}R(x+w-t*.35,y-t*.1,t*.3,t*.22,"#d4553b")}
-  else if(f.k==="shelf"){box(x,y,w,h,"#7a4e2f");["#d4553b","#2f6fd0","#e0a43a","#2e9a57","#7a4ea0","#1f8a8a"].forEach((col,i)=>R(x+t*.2+i*t*.27,y+t*.2,t*.18,t*.6,col))}
-  else if(f.k==="cooler"){box(x+t*.2,y+t*.25,t*.6,t*.73,"#e8eef2");box(x+t*.28,y,t*.44,t*.32,"#8fd3f4")}
-  else if(f.k==="printer"){box(x+o,y+t*.3,w-2*o,h*.68,"#d7d7de","#b9b9c4");R(x+w*.25,y+t*.08,w*.5,t*.25,"#fff")}
-  else if(f.k==="coffee"){box(x+t*.15,y+t*.1,t*.7,t*.88,"#3a3a46");R(x+t*.25,y+t*.2,t*.5,t*.2,"#d4553b");R(x+t*.38,y+t*.62,t*.24,t*.24,"#fff")}
-  else if(f.k==="lamp"){R(x+t*.45,y+t*.3,t*.12,t*.7,"#2a2233");box(x+t*.15,y,t*.7,t*.38,"#ffd23f")}}
- if(DARK.matches){c.fillStyle="rgba(12,8,28,.28)";c.fillRect(0,0,cv.width,cv.height)}}
+let OBJ=[];// static objects with footprint + screen bbox, for depth order and occlusion
+function bboxOf(x,y,w,d,hz){const ps=[iso(x,y,hz),iso(x+w,y,hz),iso(x+w,y+d,0),iso(x,y+d,0),iso(x+w,y+d,hz),iso(x,y+d,hz)];
+ return[Math.min(...ps.map(p=>p[0])),Math.min(...ps.map(p=>p[1])),Math.max(...ps.map(p=>p[0])),Math.max(...ps.map(p=>p[1]))]}
+const FH={desk:14,table:8,plant:16,sofa:10,rack:24,gantt:18,proj:18,board:18,wb:17,screens:17,shelf:18,cooler:15,printer:7,coffee:11,lamp:19};
+function buildObjs(){OBJ=[];const wt="#6a5e7c",wl="#4a3f58",wr="#352c42";
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){if(G[y][x]>0)continue;
+  let near=false,front=false;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(G[y+dy]?.[x+dx]>0)near=true}
+  if(!near)continue;
+  // a wall with floor behind it (smaller x or y) is a front wall: keep it low so the room stays visible
+  if(G[y-1]?.[x]>0||G[y]?.[x-1]>0||G[y-1]?.[x-1]>0)front=true;
+  const hz=front?WALLLO:WALLH;OBJ.push({x,y,w:1,d:1,hz,bb:bboxOf(x,y,1,1,hz),draw:c=>box(c,x,y,1,1,0,hz,wt,wl,wr)})}
+ for(const f of FURN){const hz=FH[f.k]||10,o={x:f.x,y:f.y,w:f.w,d:f.h,hz,bb:bboxOf(f.x,f.y,f.w,f.h,hz),draw:c=>DRAW[f.k](c,f)};OBJ.push(o)}
+ OBJ.forEach(o=>o.depth=o.x+o.w/2+o.y+o.d/2);OBJ.sort((a,b)=>a.depth-b.depth||a.x-b.x)}
+function draw(){const cv=$("cv"),c=cv.getContext("2d");cv.width=CW;cv.height=CH;$("cv2").width=CW;$("cv2").height=CH;buildObjs();
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){const g=G[y][x];if(!g)continue;let col;
+  if(g===1){const r=room(RID[y][x]);col=(x+y)%2?r.f2:r.f1}else if(g===2)col=(x+y)%2?"#d6cebd":"#cdc4b1";else col="#9a7350";
+  poly(c,[iso(x,y),iso(x+1,y),iso(x+1,y+1),iso(x,y+1)],col)}
+ OBJ.forEach(o=>o.draw(c))}
+
+// sprites: 12×16 pixel frames, pre-rendered (normal / typing, facing right / left)
+const SPR={};
+function mkSprites(){AGENTS.forEach(a=>{SPR[a.id]={};for(const fr of ["a","b"])for(const fl of [0,1]){
+ const rows=BODY.slice();for(const m of [a.hair,a.cap&&CAP,a.glass&&GLASS,a.bot&&BOT,fr==="b"&&TYPING])if(m)for(const k in m)rows[k]=m[k];
+ const cv=document.createElement("canvas");cv.width=12;cv.height=16;const c=cv.getContext("2d");
+ rows.forEach((row,y)=>[...row].forEach((ch,x)=>{if(ch!=="."){c.fillStyle=a.c[ch]||"#000";c.fillRect(fl?11-x:x,y,1,1)}}));SPR[a.id][fr+fl]=cv}})}
 
 // ── DOM layer: room signs, hotspots, nameplates, characters ──
 function buildMap(){const m=$("map");
  m.insertAdjacentHTML("beforeend",ROOMDEF.map(r=>`<button class="rs" type="button" data-sign="${r.id}"><b data-rname="${r.id}"></b><span data-rcount="${r.id}">0</span></button>`).join("")
  +FIXED.map((f,i)=>`<button class="hs" type="button" data-fix="${i}" ${f.act?'data-act="1" aria-label="เปิดบอร์ด Activities"':`data-meetroom="${f.room}" aria-label="นัดประชุม"`}></button>`).join("")
  +AGENTS.map(a=>`<span class="np" data-np="${a.id}">${esc(a.name)}</span>`).join("")
- +AGENTS.map(a=>`<button class="ag" type="button" data-agent="${a.id}" aria-label="${esc(a.bot?"สถานะ Claude บนเครื่อง":"คุยกับ "+a.name+" "+a.role)}"><span class="bob">${sprite(a,"a","fa")}${sprite(a,"b","fb")}</span>
+ +AGENTS.map(a=>`<button class="ag" type="button" data-agent="${a.id}" aria-label="${esc(a.bot?"สถานะ Claude บนเครื่อง":"คุยกับ "+a.name+" "+a.role)}">
   <span class="paper"></span><span class="exc">!</span><span class="badge" data-badge="${a.id}"></span><span class="bub" data-bub="${a.id}">${esc(a.say)}</span></button>`).join(""));
- AGENTS.forEach(a=>S.pos[a.id]=a.home.slice())}
-function layoutDom(){const t=S.t;
- ROOMS.forEach(r=>{const el=document.querySelector(`[data-sign="${r.id}"]`);const n=document.querySelector(`[data-rname="${r.id}"]`);n.textContent=r.name;
-  const sy=r.row===0?0:r.y-1,sw=(r.row===0?r.w:6)*t;Object.assign(el.style,{left:(r.x*t+2)+"px",top:(sy*t+t*.16)+"px",maxWidth:(sw-4)+"px"});
+ AGENTS.forEach(a=>{S.pos[a.id]=a.home.slice();S.dp[a.id]=a.home.slice()});mkSprites()}
+function layoutDom(){const k=S.k;
+ ROOMS.forEach(r=>{const el=document.querySelector(`[data-sign="${r.id}"]`);document.querySelector(`[data-rname="${r.id}"]`).textContent=r.name;
+  const p=iso(r.x+r.w/2,r.y,WALLH+3);Object.assign(el.style,{left:p[0]*k+"px",top:p[1]*k+"px"});
   el.setAttribute("aria-label",(editing()?"แก้ห้อง ":"ดูงานของห้อง ")+r.name)});
- FIXED.forEach((f,i)=>{const el=document.querySelector(`[data-fix="${i}"]`);Object.assign(el.style,{left:f.x*t+"px",top:f.y*t+"px",width:CAT[f.k][1]*t+"px",height:CAT[f.k][2]*t+"px"})});
- AGENTS.forEach(a=>{const np=document.querySelector(`[data-np="${a.id}"]`);np.style.left=(a.home[0]*t+t/2)+"px";np.style.top=((a.home[1]+2)*t-t*.12)+"px";place(a.id)})}
+ FIXED.forEach((f,i)=>{const el=document.querySelector(`[data-fix="${i}"]`),b=bboxOf(f.x,f.y,CAT[f.k][1],CAT[f.k][2],FH[f.k]);
+  Object.assign(el.style,{left:b[0]*k+"px",top:b[1]*k+"px",width:(b[2]-b[0])*k+"px",height:(b[3]-b[1])*k+"px"})});
+ AGENTS.forEach(a=>{const np=document.querySelector(`[data-np="${a.id}"]`),p=iso(a.home[0]+.5,a.home[1]+2.15);np.style.left=p[0]*k+"px";np.style.top=p[1]*k+"px";place(a.id)})}
 function layout(force){const wrap=document.querySelector(".mapwrap"),cs=getComputedStyle(wrap),avail=wrap.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight);
- const t=Math.max(18,Math.min(36,Math.floor(avail/W)));if(!force&&t===S.t&&$("cv").width)return;S.t=t;
- const m=$("map");m.classList.add("nojump");m.style.width=W*t+"px";m.style.height=H*t+"px";m.style.setProperty("--fs",Math.max(9,Math.round(t*.42))+"px");
- draw();layoutDom();requestAnimationFrame(()=>m.classList.remove("nojump"))}
-function place(id){const t=S.t,[x,y]=S.pos[id],el=document.querySelector(`[data-agent="${id}"]`),w=t*1.15,h=t*1.53;
- Object.assign(el.style,{width:w+"px",height:h+"px",left:(x*t+t/2-w/2)+"px",top:((y+1)*t-h-t*.1)+"px",zIndex:10+y});el.dataset.tile=x+","+y}
+ const k=Math.max(1.25,avail/CW)*S.zoom;if(!force&&Math.abs(k-S.k)<.001&&$("cv").width)return;S.k=k;
+ const m=$("map"),mid=(wrap.scrollLeft+wrap.clientWidth/2)/Math.max(1,wrap.scrollWidth);
+ m.style.width=CW*k+"px";m.style.height=CH*k+"px";m.style.setProperty("--fs",Math.max(9,Math.round(k*5))+"px");
+ if(force||!$("cv").width)draw();layoutDom();
+ // first open: centre the Lobby on narrow screens; on zoom: keep the same centre
+ if(!S.centered){S.centered=1;wrap.scrollLeft=iso(9.5,17)[0]*k-wrap.clientWidth/2}else wrap.scrollLeft=mid*wrap.scrollWidth-wrap.clientWidth/2}
+// snap a character to its tile (no walking animation)
+function place(id){S.dp[id]=S.pos[id].slice();const el=agEl(id);if(el)el.dataset.tile=S.pos[id][0]+","+S.pos[id][1]}
+
+// live layer: called every animation frame (~30 fps)
+let lastT=0;
+function frame(now){requestAnimationFrame(frame);if(now-lastT<33)return;const dt=Math.min(100,now-lastT);lastT=now;
+ const cv=$("cv2");if(!cv.width)return;const c=cv.getContext("2d");c.clearRect(0,0,CW,CH);const k=S.k,still=RM.matches;
+ // edit mode: highlight where the next click lands
+ if(editing()&&S.hover){const[hx,hy]=S.hover,tool=$("etool").value,fk=$("efurn").value,w=tool==="place"?CAT[fk][1]:tool==="move"?3:1,d=tool==="place"?CAT[fk][2]:tool==="move"?2:1,x0=tool==="move"?hx-1:hx;
+  c.globalAlpha=.55;for(let y=hy;y<hy+d;y++)for(let x=x0;x<x0+w;x++)poly(c,[iso(x,y),iso(x+1,y),iso(x+1,y+1),iso(x,y+1)],G[y]?.[x]===1&&!BLK.has(k2(x,y))?"#ffd23f":"#ff5a4a");c.globalAlpha=1}
+ const list=AGENTS.map(a=>{const p=S.pos[a.id],q=S.dp[a.id];
+  if(still){q[0]=p[0];q[1]=p[1]}else for(const i of [0,1]){const d=p[i]-q[i],st=dt/90;q[i]=Math.abs(d)<=st?p[i]:q[i]+Math.sign(d)*st}
+  return{a,q,depth:q[0]+q[1]}}).sort((u,v)=>u.depth-v.depth);
+ for(const {a,q} of list){const el=agEl(a.id),cl=el.classList,foot=iso(q[0]+.5,q[1]+.5);
+  let oy=0,ox=0;const busy=cl.contains("busy");
+  if(!still){if(cl.contains("done")){el._da=el._da||now;const t=(now-el._da)%420/420;oy=-Math.round(Math.sin(Math.PI*t)*5)}else el._da=0;
+   if(cl.contains("err")){ox=Math.floor(now/50)%2?1:-1}
+   if(!busy&&!cl.contains("done"))oy+=Math.floor(now/(cl.contains("walk")?150:800))%2?-1:0}
+  const fr=busy&&!still&&Math.floor(now/160)%2?"b":"a",img=SPR[a.id][fr+(cl.contains("flip")?1:0)];
+  const sx=Math.round(foot[0]-6+ox),sy=Math.round(foot[1]-15+oy);
+  c.fillStyle=cl.contains("on")?"rgba(31,138,138,.75)":"rgba(0,0,0,.22)";poly(c,[[foot[0]-5,foot[1]],[foot[0],foot[1]-2.5],[foot[0]+5,foot[1]],[foot[0],foot[1]+2.5]],c.fillStyle);
+  c.drawImage(img,sx,sy);
+  // redraw anything standing in front of this character, clipped to the sprite
+  const cx=Math.round(q[0]),cy=Math.round(q[1]),r=[sx-1,sy-1,sx+13,sy+18];
+  const occ=OBJ.filter(o=>o.x+o.w>cx&&o.y+o.d>cy&&(o.x>=cx+1||o.y>=cy+1)&&o.bb[0]<r[2]&&o.bb[2]>r[0]&&o.bb[1]<r[3]&&o.bb[3]>r[1]);
+  if(occ.length){c.save();c.beginPath();c.rect(r[0],r[1],r[2]-r[0],r[3]-r[1]);c.clip();occ.forEach(o=>o.draw(c));c.restore()}
+  // keep the click target and its bubble/badge over the sprite
+  const L=(foot[0]-6)*k,T=(foot[1]-15)*k;if(el._L!==L||el._T!==T){el._L=L;el._T=T;Object.assign(el.style,{left:L+"px",top:T+"px",width:12*k+"px",height:16*k+"px",zIndex:10+Math.round(q[0]+q[1])})}}}
+
+// screen point → floor tile (inverse of iso)
+function tileAt(e){const r=$("map").getBoundingClientRect(),ix=(e.clientX-r.left)/S.k,iy=(e.clientY-r.top)/S.k,u=(ix-OX)/(TW/2),v=(iy-OY)/(TH/2);
+ return[Math.floor((u+v)/2),Math.floor((v-u)/2)]}
 
 // ── Walking ──────────────────────────────────────────────────
 const agEl=id=>document.querySelector(`.ag[data-agent="${id}"]`);
@@ -465,7 +523,7 @@ function freeNear(start,self,inRoom){const occ=occupied(self),seen=new Set([k2(.
 async function walkTo(id,goal){if(!goal)return;S.target[id]=goal;const el=agEl(id);
  if(RM.matches||editing()){S.pos[id]=goal.slice();place(id);delete S.target[id];return}
  const path=bfs(S.pos[id],goal)||[];S.walking[id]=1;el.classList.add("walk");
- for(const p of path){if(p[0]!==S.pos[id][0])el.classList.toggle("flip",p[0]<S.pos[id][0]);S.pos[id]=p;place(id);await sleep(90)}
+ for(const p of path){const sdx=(p[0]-S.pos[id][0])-(p[1]-S.pos[id][1]);if(sdx)el.classList.toggle("flip",sdx<0);S.pos[id]=p;el.dataset.tile=p[0]+","+p[1];await sleep(90)}
  el.classList.remove("walk");delete S.walking[id];delete S.target[id]}
 const goHome=id=>walkTo(id,agent(id).home.slice());
 function say(id,text,ms=2400){const el=agEl(id),b=document.querySelector(`[data-bub="${id}"]`);if(!el||!b)return;b.textContent=text;el.classList.add("talk");
@@ -853,12 +911,13 @@ document.addEventListener("click",async e=>{const el=e.target;
  if(el.closest("#lsave")){saveLayout();return}
  if(el.closest("#lcancel")){useLayout(JSON.parse(SAVED));setEditing(false);return}
  if(el.closest("#lreset")){useLayout(defaultLayout(),"คืนค่าเริ่มต้นแล้ว — กด บันทึก layout เพื่อเก็บ");return}
+ const zb=el.closest("#zin,#zout");if(zb){const Z=[1,1.5,2,2.5],i=Z.indexOf(S.zoom);S.zoom=Z[Math.max(0,Math.min(Z.length-1,i+(zb.id==="zin"?1:-1)))];layout();return}
  if(el.closest("#refresh")){const b=$("refresh");b.disabled=true;await refresh();const t=await gsGet("officetasks");if(t.ok){S.tasks=t.data||[];renderCounts()}b.disabled=false;return}
  if(editing()&&el.closest("#map")){
   const rs=el.closest(".rs");if(rs){openRoom(rs.dataset.sign);return}
   const ag=el.closest(".ag");if(ag){if($("etool").value!=="move"){$("etool").value="move"}S.pick=ag.dataset.agent;
    document.querySelectorAll(".ag").forEach(x=>x.classList.toggle("pick",x===ag));toast("คลิกพื้นตำแหน่งใหม่ของ "+agent(S.pick).name);return}
-  const rect=$("map").getBoundingClientRect(),x=Math.floor((e.clientX-rect.left)/S.t),y=Math.floor((e.clientY-rect.top)/S.t);
+  const [x,y]=tileAt(e);
   if(x>=0&&y>=0&&x<W&&y<H)editTile(x,y);return}
  const ag=el.closest(".ag");if(ag){openAgent(ag.dataset.agent);return}
  if(el.closest("[data-act]")){openAct();return}
@@ -916,12 +975,13 @@ document.addEventListener("submit",async e=>{const f=e.target,mode=e.submitter&&
 });
 $("ctext").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();sendChat($("ctext").value)}});
 $("pclose").addEventListener("click",closePanel);
+$("map").addEventListener("mousemove",e=>{S.hover=editing()?tileAt(e):null});$("map").addEventListener("mouseleave",()=>{S.hover=null});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&S.view)closePanel()});
 
 // ── Start ────────────────────────────────────────────────────
 applyLayout(defaultLayout());SAVED=JSON.stringify(L);
 $("efurn").innerHTML=Object.entries(CAT).filter(([k,v])=>!v[3]).map(([k,v])=>`<option value="${k}">${v[0]} (${v[1]}×${v[2]})</option>`).join("");
-buildMap();layout(true);sndBtn();renderAll();loadAll();
+buildMap();layout(true);sndBtn();renderAll();loadAll();requestAnimationFrame(frame);
 setInterval(poll,45000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)poll()});
 const ro=new ResizeObserver(()=>layout());ro.observe(document.querySelector(".mapwrap"));
