@@ -86,15 +86,16 @@ function getOrCreate(name, headers) {
 }
 
 // Google Sheets แปลง "2026-12-10" ที่บันทึกลงไปเป็นชนิดวันที่เอง พอ getValues() จะได้ Date object
-// ถ้าใช้ String() จะได้ "Thu Dec 10 2026 00:00:00 GMT+0700 (...)" ซึ่งหน้าเว็บกรอง/สรุปตามวันไม่ได้
-// จึงแปลงกลับเป็น yyyy-MM-dd (หรือ yyyy-MM-dd HH:mm ถ้ามีเวลา) ตาม timezone ของชีต
-let _sheetTz = null;
+// ถ้าใช้ String() จะได้ "Thu Dec 10 2026 07:00:00 GMT+0700 (...)" ซึ่งหน้าเว็บกรอง/สรุปตามวันไม่ได้
+// Apps Script คืนวันที่ของชีตนี้เป็น "เที่ยงคืน UTC ของวันที่ที่เห็นในเซลล์" (ตรวจกับข้อมูลจริงทุกคอลัมน์)
+// จึงอ่านวัน/เวลาจากค่า UTC ตรง ๆ ไม่ใช้ timezone ของชีต (ซึ่งอาจตั้งเป็นเวลาฝั่งอเมริกา ทำให้วันถอยหลัง)
+// ผลลัพธ์: yyyy-MM-dd (หรือ yyyy-MM-dd HH:mm ถ้าเซลล์มีเวลา)
 function cellOut(v) {
   if (v === undefined || v === null) return '';
   if (v instanceof Date) {
-    if (!_sheetTz) _sheetTz = getSS().getSpreadsheetTimeZone() || 'Asia/Bangkok';
-    const hm = Utilities.formatDate(v, _sheetTz, 'HH:mm');
-    return Utilities.formatDate(v, _sheetTz, hm === '00:00' ? 'yyyy-MM-dd' : 'yyyy-MM-dd HH:mm');
+    if (isNaN(v.getTime())) return '';
+    const hm = Utilities.formatDate(v, 'Etc/UTC', 'HH:mm');
+    return Utilities.formatDate(v, 'Etc/UTC', hm === '00:00' ? 'yyyy-MM-dd' : 'yyyy-MM-dd HH:mm');
   }
   return String(v);
 }
