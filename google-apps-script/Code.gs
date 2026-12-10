@@ -197,10 +197,10 @@ function doPost(e) {
       case 'saveDividend':     result = saveDividend(record);                        break;
       case 'deleteDividend':   deleteById('dividend', record.id);  result = {ok:true}; break;
       // ── Consultant Office (docs/office.html) ──
-      case 'agentChat':        result = agentChatApi(record);                        break;
+      case 'agentChat':        result = _prjSafe(record, (record || {}).agent, () => agentChatApi(record)); break;
       case 'clearOfficeChat':  result = clearOfficeChat(record.agent || '', record.token); break;
-      case 'saveOfficeTask':   result = saveOfficeRow('office_task', record);        break;
-      case 'deleteOfficeTask': deleteById('office_task', record.id); result = {ok:true}; break;
+      case 'saveOfficeTask':   result = _prjSafe(record, (record || {}).agent, () => saveOfficeRow('office_task', record)); break;
+      case 'deleteOfficeTask': result = _prjSafe(record, _officeTaskAgent(record.id), () => ({ ok: deleteById('office_task', record.id) || true })); break;
       case 'saveOfficeLog':    result = saveOfficeRow('office_log', record);         break;
       case 'deleteOfficeLog':  deleteById('office_log', record.id);  result = {ok:true}; break;
       case 'saveOfficeLayout': result = saveOfficeLayout(record.layout);        break;
@@ -871,6 +871,15 @@ function saveOfficeRow(type, r) {
 // ทีม project ชั้น 4 ของ office (agent id ขึ้นต้นด้วย "prj.") คุยเรื่องลูกค้า — อ่าน/ลบแชทและงานของทีมนี้ต้องใช้ OS token
 function _isPrjAgent(id) { return String(id || '').indexOf('prj.') === 0; }
 function _osTokOk(tok) { const want = P.getProperty('OS_TOKEN'); return !want || String(tok || '') === want; }
+// เขียน/ลบของทีม project (แชท, งาน) ก็ต้องใช้ OS token เหมือนกัน
+function _prjSafe(record, agent, fn) {
+  if (_isPrjAgent(agent) && !_osTokOk((record || {}).token)) return { ok: false, error: 'unauthorized: ต้องใส่ OS token' };
+  return fn();
+}
+function _officeTaskAgent(id) {
+  const t = getOfficeRows('office_task').filter(x => String(x.id) === String(id))[0];
+  return t ? t.agent : '';
+}
 
 function getOfficeChat(agent, tok) {
   const ok = _osTokOk(tok);

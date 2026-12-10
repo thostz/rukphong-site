@@ -489,7 +489,7 @@ async function loadAll(){
  if(!t.ok||!l.ok)toast("โหลดข้อมูลจาก Google Sheet ไม่ได้ — ตรวจว่า deploy Apps Script เวอร์ชันใหม่แล้ว");
  renderCounts();if(S.view)renderPanel();
 }
-async function saveTask(t){const r=await gsPost("saveOfficeTask",t);if(!r.ok||!r.id){toast("บันทึกงานไม่สำเร็จ");return null}
+async function saveTask(t){const r=await gsPost("saveOfficeTask",{...t,token:osTok()});if(!r.ok||!r.id){toast("บันทึกงานไม่สำเร็จ");return null}
  t.id=r.id;const i=S.tasks.findIndex(x=>x.id===t.id);if(i>=0)S.tasks[i]=t;else S.tasks.push(t);renderCounts();return t}
 
 // ── Panel ────────────────────────────────────────────────────
@@ -575,7 +575,7 @@ async function sendChat(text){const v=S.view;if(!v||v.type!=="agent")return;cons
  text=text.trim();if(!text||S.busy[a.id]||!Array.isArray(S.chats[a.id]))return;
  const h=S.chats[a.id];const history=h.filter(m=>!m.err).slice(-16).map(m=>({role:m.role,content:m.content}));
  h.push({role:"user",content:text});$("ctext").value="";S.busy[a.id]=true;renderCounts();renderPanel();
- const r=await gsPost("agentChat",{agent:a.id,room:a.room,system:a.sys+COMMON+ctxFor(a),history,text});
+ const r=await gsPost("agentChat",{agent:a.id,room:a.room,system:a.sys+COMMON+ctxFor(a),history,text,token:osTok()});
  S.busy[a.id]=false;
  if(r.ok&&r.reply){h.push({role:"assistant",content:r.reply});say(a.id,"ตอบแล้ว!",1800);beep("msg")}
  else{h.push({role:"assistant",content:r.error||"ติดต่อ Apps Script ไม่ได้ — ตรวจว่า deploy เวอร์ชันใหม่แล้ว",err:true});oops(a.id);beep("err")}
@@ -585,7 +585,7 @@ async function runTask(id){const t=S.tasks.find(x=>x.id===id);if(!t)return;const
  const key="task:"+id;if(S.busy[key])return;S.busy[key]=true;S.busy[a.id]=true;renderCounts();
  await saveTask({...t,status:"inprog"});renderPanel();
  const text=`[งานที่ได้รับมอบหมาย]\nงาน: ${t.title}\n${t.detail?"รายละเอียด/ข้อมูลประกอบ:\n"+t.detail+"\n":""}${t.due?"กำหนดส่ง: "+t.due+"\n":""}\nทำงานนี้และส่งผลงานที่ใช้ได้จริง ถ้าข้อมูลไม่พอ ให้ระบุว่าต้องการข้อมูลอะไรเพิ่ม`;
- const r=await gsPost("agentChat",{agent:a.id,room:a.room,system:a.sys+COMMON+ctxFor(a),history:[],text,save:false});
+ const r=await gsPost("agentChat",{agent:a.id,room:a.room,system:a.sys+COMMON+ctxFor(a),history:[],text,save:false,token:osTok()});
  S.busy[key]=false;S.busy[a.id]=false;
  const cur=S.tasks.find(x=>x.id===id)||t;
  if(r.ok&&r.reply){await saveTask({...cur,status:"done",result:r.reply});toast(`${a.name} ส่งผลงานแล้ว`);celebrate(a.id);beep("done")}
@@ -618,7 +618,7 @@ document.addEventListener("click",async e=>{const el=e.target;
  const run=el.closest("[data-run]");if(run){runTask(run.dataset.run);return}
  const go=el.closest("[data-goto]");if(go&&agent(go.dataset.goto)){openAgent(go.dataset.goto);return}
  const cp=el.closest("[data-copy]");if(cp){const t=S.tasks.find(x=>x.id===cp.dataset.copy);try{await navigator.clipboard.writeText(t.result);toast("คัดลอกแล้ว")}catch(err){toast("คัดลอกไม่ได้")}return}
- const dt=el.closest("[data-deltask]");if(dt){if(!confirmTwice(dt,"ยืนยันลบ?"))return;const id=dt.dataset.deltask;const r=await gsPost("deleteOfficeTask",{id});
+ const dt=el.closest("[data-deltask]");if(dt){if(!confirmTwice(dt,"ยืนยันลบ?"))return;const id=dt.dataset.deltask;const r=await gsPost("deleteOfficeTask",{id,token:osTok()});
   if(r.ok){S.tasks=S.tasks.filter(t=>t.id!==id);renderCounts();renderPanel()}else toast("ลบไม่สำเร็จ");return}
  const dl=el.closest("[data-dellog]");if(dl){if(!confirmTwice(dl,"ยืนยันลบ?"))return;const id=dl.dataset.dellog;const r=await gsPost("deleteOfficeLog",{id});
   if(r.ok){S.logs=S.logs.filter(l=>l.id!==id);renderCounts();renderPanel()}else toast("ลบไม่สำเร็จ");return}
