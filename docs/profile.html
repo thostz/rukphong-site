@@ -485,6 +485,79 @@ footer span{color:var(--cyan);}
   transition:opacity .7s ease, transform .7s ease;
 }
 .fade-up.visible{opacity:1;transform:translateY(0);}
+
+/* ══════════════════════════════════════════════════════
+   EXECUTIVE LIGHT THEME (ทับธีมมืดด้านบน · สีชุดเดียวกับ theme.css)
+══════════════════════════════════════════════════════ */
+:root{
+  --bg:#F4F5F8;--bg2:#F7F8FA;--bg3:#EEF0F4;
+  --card:#FFFFFF;--card2:#FFFFFF;
+  --border:rgba(20,27,46,0.08);--border2:rgba(20,27,46,0.15);
+  --cyan:#1F3A5F;--cyan2:#2C4A72;
+  --gold:#9F7F2E;--gold2:#B8963E;
+  --green:#1E9E57;--purple:#4A5F82;
+  --text:#141B2E;--muted:#56627A;
+  --shadow:0 1px 2px rgba(16,24,40,.04),0 6px 20px rgba(16,24,40,.06);
+}
+html{color-scheme:light;}
+#bg-canvas,.hero::before,.hero-card::before,.skill-fill::after{display:none;}
+.topbar{background:rgba(255,255,255,.92);}
+.topbar-brand::before{animation:none;}
+.hero-cursor{background:var(--gold2);}
+.hero{min-height:auto;padding:72px 5% 56px;}
+.hero-label::before{box-shadow:none;background:var(--gold2);}
+.hero-label,.sec-label{color:var(--gold);}
+.hero-name,.sec-title,.tl-title,.cert-title{color:var(--text);}
+.hero-name .accent,.sec-title .hl{background:none;color:var(--cyan);-webkit-text-fill-color:currentColor;}
+.hero-title strong{color:var(--cyan);}
+.status-dot::before{box-shadow:none;animation:none;}
+.hbadge{border-color:var(--border2);background:var(--bg2);}
+.hbadge-cyan{color:var(--cyan);}
+.hbadge-gold{color:var(--gold);border-color:rgba(184,150,62,.35);background:rgba(184,150,62,.08);}
+.hbadge-green{color:var(--green);}
+.hbadge-purple{color:var(--purple);}
+.hero-meta a,.contact-item a,a{color:var(--cyan);}
+.btn-primary{background:var(--cyan);color:#fff;box-shadow:var(--shadow);}
+.btn-primary:hover{background:var(--cyan2);box-shadow:var(--shadow);}
+.btn-ghost{color:var(--cyan);border:1px solid var(--border2);background:#fff;}
+.btn-ghost:hover{border-color:var(--cyan);background:var(--bg2);}
+.hero-card,.glass{box-shadow:var(--shadow);backdrop-filter:none;}
+.hero-avatar{border:3px solid #fff;box-shadow:0 0 0 2px var(--gold2),var(--shadow);background:var(--cyan);}
+.terminal{background:var(--bg2);border:1px solid var(--border);color:var(--muted);}
+.t-line span.label{color:var(--muted);}
+.t-line span.val{color:var(--text);}
+.kpi-strip{background:#fff;backdrop-filter:none;}
+.kpi-num,.kpi-num.gold,.kpi-num.green{background:none;-webkit-background-clip:border-box;background-clip:border-box;color:var(--cyan);}
+.kpi-num.gold{color:var(--gold);}
+.kpi-num.green{color:var(--green);}
+.sec-label::after{background:linear-gradient(90deg,rgba(184,150,62,.45),transparent);}
+.glass:hover{box-shadow:0 12px 32px rgba(16,24,40,.12);border-color:var(--border2);}
+.glass-title{color:var(--cyan);}
+.timeline::before{background:linear-gradient(180deg,var(--gold2),rgba(184,150,62,0) 100%);}
+.tl-dot{border-color:var(--gold2);background:#fff;box-shadow:none;}
+.tl-dot.active{background:var(--gold2);box-shadow:0 0 0 4px rgba(184,150,62,.18);animation:none;}
+.tl-dot.silver{border-color:var(--muted);}
+.tl-company{color:var(--cyan);}
+.tl-sub{border-left-color:var(--border2);}
+.skill-pct{color:var(--cyan);}
+.skill-track{background:var(--bg3);}
+.fill-cyan{background:var(--cyan);}
+.fill-gold{background:var(--gold2);}
+.fill-green{background:var(--green);}
+.fill-purple{background:var(--purple);}
+.tag{border-color:var(--border2);background:var(--bg2);}
+.tag-cyan{color:var(--cyan);}
+.tag-gold{color:var(--gold);}
+.tag-green{color:var(--green);}
+.tag:hover{filter:none;border-color:var(--cyan);}
+.cert-item,.contact-item{background:var(--bg2);border-color:var(--border);}
+.cert-item:hover,.contact-item:hover{background:#fff;border-color:var(--border2);}
+.cert-icon,.ci-icon{filter:none;}
+.country{background:var(--bg2);border-color:var(--border);}
+.country:hover{background:#fff;border-color:var(--cyan);box-shadow:none;}
+.summary strong{color:var(--cyan);}
+.glow-line{background:var(--border2);}
+footer span{color:var(--cyan);}
 </style>
 </head>
 <body>
@@ -1000,7 +1073,7 @@ new Chart(document.getElementById('industryChart').getContext('2d'), {
     labels: ['Logistics & 3PL', 'E-commerce / Fulfillment', 'Manufacturing', 'Food & Beverage', 'Retail'],
     datasets: [{
       data: [38, 22, 20, 12, 8],
-      backgroundColor: ['#00c8ff','#7c3aed','#f0b429','#00ff88','#5880a8'],
+      backgroundColor: ['#1F3A5F','#B8963E','#4A5F82','#1E9E57','#A9B3C4'],
       borderWidth: 0,
       hoverOffset: 6,
     }]
@@ -1011,7 +1084,7 @@ new Chart(document.getElementById('industryChart').getContext('2d'), {
       legend: {
         position: 'right',
         labels: {
-          color: '#5880a8',
+          color: '#56627A',
           font: { size: 11, family: 'Inter' },
           boxWidth: 8,
           padding: 12,
