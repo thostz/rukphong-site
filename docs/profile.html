@@ -81,6 +81,7 @@ a:hover{text-decoration:underline;}
 }
 @keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
 .topbar-links{display:flex;gap:20px;}
+@media(max-width:860px){.topbar-links{overflow-x:auto;white-space:nowrap;min-width:0;flex:1;margin:0 12px;scrollbar-width:none;}.topbar-links::-webkit-scrollbar{display:none;}}
 .topbar-links a{
   font-size:.77rem;font-weight:600;color:var(--muted);letter-spacing:.04em;
   text-transform:uppercase;text-decoration:none;
@@ -417,6 +418,29 @@ a:hover{text-decoration:underline;}
 .cert-sub  {font-size:.72rem;color:var(--muted);margin-top:3px;font-family:var(--mono);}
 
 /* ══════════════════════════════════════════════════════
+   CERT LIST · GALLERY · ARTICLES (จาก Google Site เดิม)
+══════════════════════════════════════════════════════ */
+.cert-list{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.cert-list .cert-item{margin-bottom:0;}
+@media(max-width:860px){.cert-list{grid-template-columns:1fr;}}
+.cert-skills{font-size:.72rem;color:var(--muted);margin-top:3px;word-break:break-word;}
+.cert-link{display:inline-block;font-size:.72rem;font-weight:600;color:var(--cyan);margin-top:5px;}
+.gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;}
+.gallery a{display:block;border-radius:8px;overflow:hidden;border:1px solid var(--border);background:var(--bg2);transition:border-color .2s,transform .2s;}
+.gallery a:hover{border-color:var(--cyan);transform:translateY(-2px);}
+.gallery img{display:block;width:100%;height:auto;}
+.gallery .gallery-wide{grid-column:1/-1;max-width:760px;justify-self:center;width:100%;}
+.article p{font-size:.86rem;line-height:1.9;color:var(--muted);margin:0 0 12px;}
+.article ul,.article ol{font-size:.86rem;line-height:1.85;color:var(--muted);margin:0 0 14px;padding-left:22px;}
+.article li{margin-bottom:6px;}
+.article strong{color:var(--text);}
+.article .glass-title{margin-top:18px;}
+.article .glass-title:first-child{margin-top:0;}
+.nl-list>li{margin-bottom:12px;}
+.nl-list ul{margin:6px 0 0;}
+.nl-sign{font-style:italic;margin-top:8px;}
+
+/* ══════════════════════════════════════════════════════
    COUNTRIES
 ══════════════════════════════════════════════════════ */
 .country-grid{display:flex;flex-wrap:wrap;gap:9px;}
@@ -576,6 +600,10 @@ footer span{color:var(--cyan);}
     <a href="#about">About</a>
     <a href="#career">Career</a>
     <a href="#skills">Skills</a>
+    <a href="#certifications">Certs</a>
+    <a href="#gallery">Gallery</a>
+    <a href="#articles">Articles</a>
+    <a href="#nicelabel">NiceLabel</a>
     <a href="#contact">Contact</a>
   </div>
   <div class="status-dot">Available · APAC</div>
@@ -877,12 +905,211 @@ footer span{color:var(--cyan);}
 <div class="glow-line"></div>
 
 <!-- ══════════════════════════════════════════════
+     LICENSES & CERTIFICATIONS (ย้ายมาจาก Google Site เดิม)
+══════════════════════════════════════════════════ -->
+<section class="section" id="certifications">
+  <div class="container">
+    <div class="fade-up" style="margin-bottom:20px;">
+      <div class="sec-label">04 // Certification</div>
+      <h2 class="sec-title">Licenses &amp; <span class="hl">Certifications</span></h2>
+    </div>
+    <div class="glass fade-up" style="margin-bottom:20px;">
+      <div class="glass-title">Licenses &amp; Certifications</div>
+      <div class="cert-list">
+        <div class="cert-item"><span class="cert-icon">📜</span><div><div class="cert-title">Making the Move from Individual Contributor to Manager</div><div class="cert-sub">LinkedIn · September 2024</div><div class="cert-skills">Skills: Management, Career Transitioning</div><a class="cert-link" href="https://www.linkedin.com/learning/certificates/e0977653cc51f43d6c4177c17c28b5dec5e6f8e800c149b72f9f9de7c91376fc" target="_blank" rel="noopener">Show credential ↗</a></div></div>
+        <div class="cert-item"><span class="cert-icon">📜</span><div><div class="cert-title">Influence Skills for Leaders and Managers</div><div class="cert-sub">LinkedIn · August 2024</div><div class="cert-skills">Skills: Influencing Others, Leadership</div><a class="cert-link" href="https://www.linkedin.com/learning/certificates/3ea012ee96eef6510ee97085686827eb33be7ada06fc6b0ece4e2c4d069d6a9e" target="_blank" rel="noopener">Show credential ↗</a></div></div>
+        <div class="cert-item"><span class="cert-icon">🎓</span><div><div class="cert-title">Business's Conflict Resolution</div><div class="cert-sub">Chulalongkorn University · November 2023</div></div></div>
+        <div class="cert-item"><span class="cert-icon">🎓</span><div><div class="cert-title">Critical Thinking</div><div class="cert-sub">Prince of Songkla University · November 2023</div><div class="cert-skills">Skills: Critical Thinking</div></div></div>
+        <div class="cert-item"><span class="cert-icon">🎓</span><div><div class="cert-title">Global Design Thinking</div><div class="cert-sub">Prince of Songkla University · November 2023</div></div></div>
+        <div class="cert-item"><span class="cert-icon">🏭</span><div><div class="cert-title">Infor Industry Essentials: Aerospace &amp; Defense – Foundation</div><div class="cert-sub">Infor · October 2023</div><a class="cert-link" href="https://www.credly.com/badges/e1bfaf2b-cbf3-4bbf-a99f-a1d7779107fd/linked_in_profile" target="_blank" rel="noopener">Show credential ↗</a></div></div>
+        <div class="cert-item"><span class="cert-icon">🏭</span><div><div class="cert-title">Infor Industry Essentials: Distribution – Foundation</div><div class="cert-sub">Infor · October 2023</div><a class="cert-link" href="https://www.credly.com/badges/a7a7a687-2aa4-4304-a4bd-bf0bfecae678/linked_in_profile" target="_blank" rel="noopener">Show credential ↗</a></div></div>
+        <div class="cert-item"><span class="cert-icon">⚙️</span><div><div class="cert-title">Infor Engage End-to-End Process - Qualified</div><div class="cert-sub">Infor · September 2023</div><div class="cert-skills">Skills: Communication</div><a class="cert-link" href="https://www.credly.com/badges/64ff0ca9-5b16-428d-adc4-0962082f878f/linked_in_profile" target="_blank" rel="noopener">Show credential ↗</a></div></div>
+        <div class="cert-item"><span class="cert-icon">⚙️</span><div><div class="cert-title">Infor Consulting Fundamentals</div><div class="cert-sub">Infor · September 2022</div><div class="cert-skills">Skills: Consulting, Training</div><a class="cert-link" href="https://www.credly.com/badges/069ad669-58f7-40b6-bab8-ca56cfb58c92/linked_in_profile" target="_blank" rel="noopener">Show credential ↗</a></div></div>
+        <div class="cert-item"><span class="cert-icon">🏭</span><div><div class="cert-title">Infor Industry Essentials: Food &amp; Beverage - Foundation</div><div class="cert-sub">Infor · September 2022</div></div></div>
+        <div class="cert-item"><span class="cert-icon">🤖</span><div><div class="cert-title">Digital Skills: Artificial Intelligence</div><div class="cert-sub">Accenture · February 2021</div><div class="cert-skills">Skills: Artificial Intelligence (AI)</div><a class="cert-link" href="https://www.credly.com/badges/6f4393a1-0d43-4d4a-924b-8f26cddd3114/linked_in_profile" target="_blank" rel="noopener">Show credential ↗</a></div></div>
+        <div class="cert-item"><span class="cert-icon">📊</span><div><div class="cert-title">Introductory Data Engineering and Data Science Course (45 hrs)</div><div class="cert-sub">Khon Kaen University · September 2020</div><div class="cert-skills">Skills: Data Science, Artificial Intelligence (AI)</div></div></div>
+        <div class="cert-item"><span class="cert-icon">🧑‍🏫</span><div><div class="cert-title">ACCP WMS Trainer</div><div class="cert-sub">Li &amp; Fung · May 2020</div><div class="cert-skills">Skills: Training</div></div></div>
+        <div class="cert-item"><span class="cert-icon">🗄️</span><div><div class="cert-title">SQL for Data Science Mid-Expert Level</div><div class="cert-sub">DataCamp · December 2019</div><div class="cert-skills">Skills: SQL · Credential ID: #11713268-a8b7188cb4d3d974beabe8249df2deeeb642fdda</div><a class="cert-link" href="https://www.datacamp.com/statement-of-accomplishment/course/a8b7188cb4d3d974beabe8249df2deeeb642fdda" target="_blank" rel="noopener">Show credential ↗</a></div></div>
+        <div class="cert-item"><span class="cert-icon">📜</span><div><div class="cert-title">Body Language for Leaders</div><div class="cert-sub">LinkedIn · December 2017</div></div></div>
+      </div>
+    </div>
+    <div class="glass fade-up">
+      <div class="glass-title">Certificates</div>
+      <div class="gallery">
+        <a href="img/profile/cert-kku-data-science.jpg" target="_blank" rel="noopener"><img src="img/profile/cert-kku-data-science.jpg" alt="Certificate: Introductory Data Engineering and Data Science Course — Khon Kaen University" loading="lazy"></a>
+        <a href="img/profile/cert-chula-ai-series.jpg" target="_blank" rel="noopener"><img src="img/profile/cert-chula-ai-series.jpg" alt="Certificate of Participation — Chula MOOC (AI Series)" loading="lazy"></a>
+        <a href="img/profile/cert-chula-conflict-resolution.jpg" target="_blank" rel="noopener"><img src="img/profile/cert-chula-conflict-resolution.jpg" alt="Certificate: Business's Conflict Resolution — Chulalongkorn University" loading="lazy"></a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="glow-line"></div>
+
+<!-- ══════════════════════════════════════════════
+     GALLERY · ACE OF INNOVATION (ย้ายมาจาก Google Site เดิม)
+══════════════════════════════════════════════════ -->
+<section class="section" id="gallery">
+  <div class="container">
+    <div class="fade-up" style="margin-bottom:20px;">
+      <div class="sec-label">05 // Gallery</div>
+      <h2 class="sec-title">Ace of <span class="hl">Innovation</span></h2>
+    </div>
+    <div class="glass fade-up">
+      <div class="gallery">
+        <a class="gallery-wide" href="img/profile/ace-of-innovation.gif" target="_blank" rel="noopener"><img src="img/profile/ace-of-innovation.gif" alt="Ace of innovation — certificate slideshow" loading="lazy"></a>
+        <a href="img/profile/infor-u-01.png" target="_blank" rel="noopener"><img src="img/profile/infor-u-01.png" alt="Infor U Certificate of Completion 1" loading="lazy"></a>
+        <a href="img/profile/infor-u-02.png" target="_blank" rel="noopener"><img src="img/profile/infor-u-02.png" alt="Infor U Certificate of Completion 2" loading="lazy"></a>
+        <a href="img/profile/infor-u-03.png" target="_blank" rel="noopener"><img src="img/profile/infor-u-03.png" alt="Infor U Certificate of Completion 3" loading="lazy"></a>
+        <a href="img/profile/infor-u-04.png" target="_blank" rel="noopener"><img src="img/profile/infor-u-04.png" alt="Infor U Certificate of Completion 4" loading="lazy"></a>
+        <a href="img/profile/infor-u-05.png" target="_blank" rel="noopener"><img src="img/profile/infor-u-05.png" alt="Infor U Certificate of Completion 5" loading="lazy"></a>
+        <a href="img/profile/infor-u-06.png" target="_blank" rel="noopener"><img src="img/profile/infor-u-06.png" alt="Infor U Certificate of Completion 6" loading="lazy"></a>
+        <a href="img/profile/infor-u-07.png" target="_blank" rel="noopener"><img src="img/profile/infor-u-07.png" alt="Infor U Certificate of Completion 7" loading="lazy"></a>
+        <a href="img/profile/infor-u-08.png" target="_blank" rel="noopener"><img src="img/profile/infor-u-08.png" alt="Infor U Certificate of Completion 8" loading="lazy"></a>
+        <a href="img/profile/infor-u-09.png" target="_blank" rel="noopener"><img src="img/profile/infor-u-09.png" alt="Infor U Certificate of Completion 9" loading="lazy"></a>
+        <a href="img/profile/infor-u-10.png" target="_blank" rel="noopener"><img src="img/profile/infor-u-10.png" alt="Infor U Certificate of Completion 10" loading="lazy"></a>
+        <a href="img/profile/infor-u-11.png" target="_blank" rel="noopener"><img src="img/profile/infor-u-11.png" alt="Infor U Certificate of Completion 11" loading="lazy"></a>
+        <a href="img/profile/infor-u-12.png" target="_blank" rel="noopener"><img src="img/profile/infor-u-12.png" alt="Infor U Certificate of Completion 12" loading="lazy"></a>
+        <a href="img/profile/infor-u-13.png" target="_blank" rel="noopener"><img src="img/profile/infor-u-13.png" alt="Infor U Certificate of Completion 13" loading="lazy"></a>
+        <a href="img/profile/infor-u-14.png" target="_blank" rel="noopener"><img src="img/profile/infor-u-14.png" alt="Infor U Certificate of Completion 14" loading="lazy"></a>
+        <a href="img/profile/infor-u-15.png" target="_blank" rel="noopener"><img src="img/profile/infor-u-15.png" alt="Infor U Certificate of Completion 15" loading="lazy"></a>
+        <a href="img/profile/infor-u-16.png" target="_blank" rel="noopener"><img src="img/profile/infor-u-16.png" alt="Infor U Certificate of Completion 16" loading="lazy"></a>
+        <a href="img/profile/infor-u-17.png" target="_blank" rel="noopener"><img src="img/profile/infor-u-17.png" alt="Infor U Certificate of Completion 17" loading="lazy"></a>
+        <a href="img/profile/infor-u-18.png" target="_blank" rel="noopener"><img src="img/profile/infor-u-18.png" alt="Infor U Certificate of Completion 18" loading="lazy"></a>
+        <a href="img/profile/infor-u-19.png" target="_blank" rel="noopener"><img src="img/profile/infor-u-19.png" alt="Infor U Certificate of Completion 19" loading="lazy"></a>
+        <a href="img/profile/infor-u-20.png" target="_blank" rel="noopener"><img src="img/profile/infor-u-20.png" alt="Infor U Certificate of Completion 20" loading="lazy"></a>
+        <a href="img/profile/infor-u-21.png" target="_blank" rel="noopener"><img src="img/profile/infor-u-21.png" alt="Infor U Certificate of Completion 21" loading="lazy"></a>
+        <a href="img/profile/infor-u-22.png" target="_blank" rel="noopener"><img src="img/profile/infor-u-22.png" alt="Infor U Certificate of Completion 22" loading="lazy"></a>
+        <a href="img/profile/infor-u-23.png" target="_blank" rel="noopener"><img src="img/profile/infor-u-23.png" alt="Infor U Certificate of Completion 23" loading="lazy"></a>
+        <a href="img/profile/infor-u-24.png" target="_blank" rel="noopener"><img src="img/profile/infor-u-24.png" alt="Infor U Certificate of Completion 24" loading="lazy"></a>
+        <a href="img/profile/infor-u-25.png" target="_blank" rel="noopener"><img src="img/profile/infor-u-25.png" alt="Infor U Certificate of Completion 25" loading="lazy"></a>
+        <a href="img/profile/infor-u-26.png" target="_blank" rel="noopener"><img src="img/profile/infor-u-26.png" alt="Infor U Certificate of Completion 26" loading="lazy"></a>
+        <a href="img/profile/infor-u-27.png" target="_blank" rel="noopener"><img src="img/profile/infor-u-27.png" alt="Infor U Certificate of Completion 27" loading="lazy"></a>
+        <a href="img/profile/infor-u-28.png" target="_blank" rel="noopener"><img src="img/profile/infor-u-28.png" alt="Infor U Certificate of Completion 28" loading="lazy"></a>
+        <a href="img/profile/infor-u-29.png" target="_blank" rel="noopener"><img src="img/profile/infor-u-29.png" alt="Infor U Certificate of Completion 29" loading="lazy"></a>
+        <a href="img/profile/infor-u-30.png" target="_blank" rel="noopener"><img src="img/profile/infor-u-30.png" alt="Infor U Certificate of Completion 30" loading="lazy"></a>
+        <a href="img/profile/infor-u-31.png" target="_blank" rel="noopener"><img src="img/profile/infor-u-31.png" alt="Infor U Certificate of Completion 31" loading="lazy"></a>
+        <a href="img/profile/infor-u-32.png" target="_blank" rel="noopener"><img src="img/profile/infor-u-32.png" alt="Infor U Certificate of Completion 32" loading="lazy"></a>
+        <a href="img/profile/infor-u-33.png" target="_blank" rel="noopener"><img src="img/profile/infor-u-33.png" alt="Infor U Certificate of Completion 33" loading="lazy"></a>
+        <a href="img/profile/infor-u-34.png" target="_blank" rel="noopener"><img src="img/profile/infor-u-34.png" alt="Infor U Certificate of Completion 34" loading="lazy"></a>
+        <a href="img/profile/infor-u-35.png" target="_blank" rel="noopener"><img src="img/profile/infor-u-35.png" alt="Infor U Certificate of Completion 35" loading="lazy"></a>
+        <a href="img/profile/infor-u-36.png" target="_blank" rel="noopener"><img src="img/profile/infor-u-36.png" alt="Infor U Certificate of Completion 36" loading="lazy"></a>
+        <a href="img/profile/infor-u-37.png" target="_blank" rel="noopener"><img src="img/profile/infor-u-37.png" alt="Infor U Certificate of Completion 37" loading="lazy"></a>
+        <a href="img/profile/infor-u-38.png" target="_blank" rel="noopener"><img src="img/profile/infor-u-38.png" alt="Infor U Certificate of Completion 38" loading="lazy"></a>
+        <a href="img/profile/infor-u-39.png" target="_blank" rel="noopener"><img src="img/profile/infor-u-39.png" alt="Infor U Certificate of Completion 39" loading="lazy"></a>
+        <a href="img/profile/infor-u-40.png" target="_blank" rel="noopener"><img src="img/profile/infor-u-40.png" alt="Infor U Certificate of Completion 40" loading="lazy"></a>
+        <a href="img/profile/infor-u-41.png" target="_blank" rel="noopener"><img src="img/profile/infor-u-41.png" alt="Infor U Certificate of Completion 41" loading="lazy"></a>
+        <a href="img/profile/infor-u-42.png" target="_blank" rel="noopener"><img src="img/profile/infor-u-42.png" alt="Infor U Certificate of Completion 42" loading="lazy"></a>
+        <a href="img/profile/infor-u-43.png" target="_blank" rel="noopener"><img src="img/profile/infor-u-43.png" alt="Infor U Certificate of Completion 43" loading="lazy"></a>
+        <a href="img/profile/infor-u-44.png" target="_blank" rel="noopener"><img src="img/profile/infor-u-44.png" alt="Infor U Certificate of Completion 44" loading="lazy"></a>
+        <a href="img/profile/infor-u-45.png" target="_blank" rel="noopener"><img src="img/profile/infor-u-45.png" alt="Infor U Certificate of Completion 45" loading="lazy"></a>
+        <a href="img/profile/infor-u-46.png" target="_blank" rel="noopener"><img src="img/profile/infor-u-46.png" alt="Infor U Certificate of Completion 46" loading="lazy"></a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="glow-line"></div>
+
+<!-- ══════════════════════════════════════════════
+     WMS ARTICLES (ย้ายมาจาก Google Site เดิม)
+══════════════════════════════════════════════════ -->
+<section class="section" id="articles">
+  <div class="container">
+    <div class="fade-up" style="margin-bottom:20px;">
+      <div class="sec-label">06 // Articles</div>
+      <h2 class="sec-title">WMS <span class="hl">Articles</span></h2>
+    </div>
+    <div class="glass fade-up article" lang="th" style="margin-bottom:20px;">
+      <div class="glass-title">Transportation Management System – TMS</div>
+      <p>ระบบขนส่งสินค้า (Transportation Management System – TMS) เป็นระบบซอฟต์แวร์ที่ออกแบบมาเพื่อช่วยในการวางแผนและจัดการกระบวนการขนส่งสินค้าของธุรกิจ. นี่คือคุณสมบัติหลักของระบบ TMS:</p>
+      <ul>
+        <li><strong>การวางแผนเส้นทาง:</strong> TMS ช่วยในการวางแผนเส้นทางการขนส่งที่เหมาะสมสำหรับสินค้า … ระบบสามารถคำนวณเส้นทางที่เหมาะสมที่สุดเพื่อลดระยะทางและเวลาในการขนส่ง.</li>
+        <li><strong>การจัดการพาหนะ:</strong> TMS ช่วยในการจัดการและติดตามพาหนะที่ใช้ในการขนส่งสินค้า … ระบบสามารถจัดการการจองพาหนะ การจัดส่งสินค้า และการติดตามสถานะของพาหนะได้อย่างมีประสิทธิภาพ.</li>
+        <li><strong>การจัดการเอกสาร:</strong> TMS ช่วยในการจัดการเอกสารที่เกี่ยวข้องกับกระบวนการขนส่งสินค้า … ระบบสามารถสร้างเอกสารการขนส่ง เช่น ใบส่งของ ใบรับสินค้า และใบเสร็จรับเงิน.</li>
+        <li><strong>การติดตามและการแจ้งเตือน:</strong> TMS ช่วยในการติดตามสถานะของการขนส่งสินค้า … ระบบสามารถแจ้งเตือนเมื่อมีปัญหาหรือความเคลื่อนไหวที่ไม่ตรงกับแผนการขนส่ง.</li>
+        <li><strong>การวิเคราะห์และรายงาน:</strong> TMS มีฟีเจอร์การวิเคราะห์และสร้างรายงานที่ช่วยในการวิเคราะห์ประสิทธิภาพของกระบวนการขนส่งสินค้า … ระบบสามารถสร้างรายงานเกี่ยวกับปริมาณการขนส่ง ระยะเวลา และค่าใช้จ่ายในการขนส่ง.</li>
+      </ul>
+      <p>TMS เป็นเครื่องมือที่มีประสิทธิภาพสำหรับการจัดการกระบวนการขนส่งสินค้า … ช่วยให้ธุรกิจมีการวางแผนและจัดการการขนส่งที่มีประสิทธิภาพและลดความสูญเสียในกระบวนการดังกล่าว. … หากคุณสนใจในระบบ TMS หรือต้องการข้อมูลเพิ่มเติม คุณสามารถติดต่อผู้ให้บริการ</p>
+    </div>
+    <div class="glass fade-up article" lang="th">
+      <p>เมื่อเราพูดถึงระบบอื่นๆที่เกี่ยวข้องกับการจัดการคลังสินค้าและโลจิสติกส์ นี่คือลักษณะหลักของระบบที่น่าสนใจ</p>
+      <div class="glass-title">Labour Management System – LMS</div>
+      <p>ระบบการจัดการแรงงาน (Labour Management System – LMS): LMS … ช่วยในการวางแผนและจัดการแรงงานในคลังสินค้า … ระบบสามารถจัดการกำหนดตำแหน่งงาน ตารางเวลาการทำงาน การจัดสรรแรงงาน … ช่วยในการติดตามประสิทธิภาพแรงงาน การบันทึกเวลาทำงาน … รวมถึงการจัดการการฝึกอบรมและพัฒนาทักษะของพนักงาน.</p>
+      <div class="glass-title">Demand Planning System</div>
+      <p>ระบบการวางแผนความต้องการ (Demand Planning System): ระบบการวางแผนความต้องการ … ช่วยในการวางแผนและคาดการณ์ความต้องการสินค้าในอนาคต … ระบบสามารถวิเคราะห์และใช้ข้อมูลประวัติการขาย แนวโน้มตลาด … และตัวแปรอื่นๆ เพื่อสร้างแผนการผลิตและการจัดซื้อสินค้าที่เหมาะสม.</p>
+      <div class="glass-title">Supply Chain Management System</div>
+      <p>ระบบโซ่อุปทาน (Supply Chain Management System): ระบบโซ่อุปทาน … ช่วยในการจัดการกระบวนการทางธุรกิจที่เกี่ยวข้องกับการจัดซื้อ การผลิต … การจัดส่งสินค้า และการบริหารความสัมพันธ์กับผู้ประกอบการในโซ่อุปทาน … ระบบสามารถติดตามและควบคุมกระบวนการทั้งหมดในโซ่อุปทาน … เพื่อเพิ่มประสิทธิภาพ ลดความสูญเสีย และเพิ่มความพึงพอใจของลูกค้า.</p>
+      <p>More articles on <a href="https://improve.business.blog/blog/" target="_blank" rel="noopener">https://improve.business.blog/blog/</a></p>
+    </div>
+  </div>
+</section>
+
+<div class="glow-line"></div>
+
+<!-- ══════════════════════════════════════════════
+     NICE LABEL ACTIVITIES (ย้ายมาจาก Google Site เดิม)
+══════════════════════════════════════════════════ -->
+<section class="section" id="nicelabel">
+  <div class="container">
+    <div class="fade-up" style="margin-bottom:20px;">
+      <div class="sec-label">07 // Workshop</div>
+      <h2 class="sec-title">Nice Label <span class="hl">Activities</span></h2>
+    </div>
+    <div class="glass fade-up article">
+      <div class="glass-title">Summary of Nice Label Workshop Activities</div>
+      <ol class="nl-list">
+        <li><strong>Overview &amp; System Architecture</strong>
+          <ul>
+            <li>Introduction to NiceLabel and its architecture.</li>
+            <li>ION integration for cloud and on-premise setups.</li>
+            <li>System requirements for NiceLabel 10 installation on PCs and servers.</li>
+          </ul></li>
+        <li><strong>WMS Configuration for NiceLabel</strong>
+          <ul>
+            <li>Configuration for Enterprise Cloud and On-Premise label printing.</li>
+            <li>Administration settings for label printing mode, REST endpoints, and template folders.</li>
+            <li>ION setup for document transfer between cloud and on-premise locations.</li>
+          </ul></li>
+        <li><strong>NiceLabel Cloud Setup</strong>
+          <ul>
+            <li>Network setup and firewall configurations.</li>
+            <li>Ports required for Cloud API and SQL database connections.</li>
+            <li>Security configurations for Microsoft and Google authentication.</li>
+          </ul></li>
+        <li><strong>NiceLabel Control Center</strong>
+          <ul>
+            <li>Dashboard overview for monitoring printing activity and errors.</li>
+            <li>Integration setup for Cloud Print APIs &amp; Cloud Trigger APIs.</li>
+            <li>Adding and managing printers in the Control Center.</li>
+          </ul></li>
+        <li><strong>NiceLabel Designer</strong>
+          <ul>
+            <li>Designing and customizing labels for warehouse and logistics use.</li>
+            <li>SQL queries for fetching warehouse data.</li>
+            <li>Configuration steps for label and billing document workflows.</li>
+          </ul></li>
+        <li><strong>Label Printing Process</strong>
+          <ul>
+            <li>Steps for printing labels from WMS to NiceLabel.</li>
+            <li>Testing and troubleshooting label printing errors.</li>
+            <li>Ensuring background jobs complete successfully.</li>
+          </ul></li>
+      </ol>
+      <p class="nl-sign">By Rukphong Pullaoy WMS Consultant</p>
+    </div>
+  </div>
+</section>
+
+<div class="glow-line"></div>
+
+<!-- ══════════════════════════════════════════════
      CONTACT
 ══════════════════════════════════════════════════ -->
 <section class="section" id="contact">
   <div class="container">
     <div class="fade-up" style="margin-bottom:20px;">
-      <div class="sec-label">04 // Contact</div>
+      <div class="sec-label">08 // Contact</div>
       <h2 class="sec-title">Get In <span class="hl">Touch</span></h2>
     </div>
     <div class="glass fade-up">
