@@ -522,7 +522,7 @@ footer span{color:var(--cyan);}
         <span class="accent" id="typed-name">Pullaoy</span><span class="hero-cursor" id="cursor"></span>
       </h1>
       <p class="hero-title">
-        <strong>20+ years</strong> leading ERP &amp; WMS implementations across APAC ·
+        <strong><span class="career-yrs">20</span>+ years</strong> leading ERP &amp; WMS implementations across APAC ·
         <strong>Infor Global Professional Services</strong> ·
         Supply Chain Transformation
       </p>
@@ -558,7 +558,7 @@ footer span{color:var(--cyan);}
         <div class="t-line"><span class="label">role</span>       <span class="val">Sr PM · Sr Consultant</span></div>
         <div class="t-line"><span class="label">company</span>    <span class="gold">Infor · APAC</span></div>
         <div class="t-line"><span class="label">focus</span>      <span class="val">WMS · ERP · GenAI</span></div>
-        <div class="t-line"><span class="label">years</span>      <span class="val">20+</span></div>
+        <div class="t-line"><span class="label">years</span>      <span class="val"><span class="career-yrs">20</span>+</span></div>
         <div class="t-line"><span class="label">regions</span>    <span class="val">TH · AU · KR · ID · VN · CN</span></div>
         <div class="t-line"><span class="label">ai_cert</span>    <span class="pur">Gemini Educator ✓</span></div>
         <div class="t-line"><span class="label">status</span>     <span class="val" style="color:var(--green)">● ACTIVE</span></div>
@@ -574,7 +574,7 @@ footer span{color:var(--cyan);}
 <div class="kpi-strip">
   <div class="kpi-grid">
     <div class="kpi-item fade-up">
-      <div class="kpi-num" data-target="20">0</div>
+      <div class="kpi-num" id="kpi-years" data-target="20">0</div>
       <div class="kpi-label">Years Experience</div>
     </div>
     <div class="kpi-item fade-up">
@@ -611,7 +611,7 @@ footer span{color:var(--cyan);}
     </div>
     <div class="glass fade-up" style="margin-bottom:36px;">
       <p class="summary">
-        Senior Project Manager &amp; Senior Consultant with <strong>20+ years</strong> of empowering organizations through innovative technology and supply chain excellence.
+        Senior Project Manager &amp; Senior Consultant with <strong><span class="career-yrs">20</span>+ years</strong> of empowering organizations through innovative technology and supply chain excellence.
         Currently leading <strong>Infor CloudSuite Enterprise &amp; WMS projects</strong> across APAC with a focus on strategic delivery and Time to Value (T2V).
         Deep subject matter expertise in Warehouse Management System implementations — improving processes, cost visibility, and cross-regional collaboration across
         <span class="gold">Australia, Korea, Indonesia, Thailand, Vietnam, and China</span>.
@@ -633,7 +633,7 @@ footer span{color:var(--cyan);}
           <div>
             <div class="tl-title">Senior PM – ERP &amp; WMS · Senior Consultant – WMS</div>
             <div class="tl-company">Infor · Global Professional Services</div>
-            <div class="tl-period">Mar 2022 – Present · 4 yrs 3 mos</div>
+            <div class="tl-period" data-start="2022-03">Mar 2022 – Present · <span class="tenure">4 yrs 3 mos</span></div>
             <div class="tl-desc">Lead ERP &amp; WMS projects overseeing scope, budget, and timelines. Drive WMS implementations using Industry Process Catalogue to achieve Time to Value. Deliver solutions across AU, KR, ID, TH, VN. Mentor junior consultants.</div>
           </div>
         </div>
@@ -946,6 +946,28 @@ function animateCounter(el) {
     if (start >= target) clearInterval(id);
   }, 35);
 }
+
+/* ── 3b. Dynamic tenure (คำนวณจากวันเริ่มงาน ตอนโหลดหน้า) ───── */
+(function() {
+  const now = new Date();
+  const monthsSince = (y, m) => (now.getFullYear() - y) * 12 + (now.getMonth() + 1 - m);
+
+  // ตำแหน่งปัจจุบัน: นับแบบ LinkedIn (รวมเดือนแรก) เหมือนช่วงอื่นในหน้านี้
+  document.querySelectorAll('.tl-period[data-start]').forEach(el => {
+    const [y, m] = el.dataset.start.split('-').map(Number);
+    const months = monthsSince(y, m) + 1;
+    const yrs = Math.floor(months / 12), mos = months % 12;
+    const out = [yrs && `${yrs} yr${yrs > 1 ? 's' : ''}`, mos && `${mos} mo${mos > 1 ? 's' : ''}`].filter(Boolean).join(' ');
+    const t = el.querySelector('.tenure');
+    if (t && out) t.textContent = out;
+  });
+
+  // อายุงานรวม: ปีเต็มนับจากเริ่มงานแรก Jan 2002
+  const careerYears = Math.floor(monthsSince(2002, 1) / 12);
+  document.querySelectorAll('.career-yrs').forEach(el => { el.textContent = careerYears; });
+  const kpi = document.getElementById('kpi-years');
+  if (kpi) kpi.dataset.target = careerYears;
+})();
 
 /* ── 4. Intersection Observer (fade-up + skill bars + counters) ─ */
 const io = new IntersectionObserver(entries => {
