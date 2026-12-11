@@ -441,6 +441,27 @@ a:hover{text-decoration:underline;}
 .nl-sign{font-style:italic;margin-top:8px;}
 
 /* ══════════════════════════════════════════════════════
+   PROFILE TABS
+══════════════════════════════════════════════════════ */
+.ptabs{
+  position:sticky;top:56px;z-index:90;
+  display:flex;justify-content:center;gap:6px;
+  padding:8px 5%;overflow-x:auto;white-space:nowrap;scrollbar-width:none;
+  background:var(--bg);border-bottom:1px solid var(--border);
+}
+.ptabs::-webkit-scrollbar{display:none;}
+.ptab{
+  font-size:.8rem;font-weight:700;color:var(--muted);text-decoration:none;
+  padding:8px 16px;border-radius:8px;border:1px solid transparent;
+  transition:color .2s,background .2s,border-color .2s;
+}
+.ptab:hover{color:var(--cyan);text-decoration:none;}
+.ptab.active{color:var(--cyan);background:var(--card);border-color:var(--border2);box-shadow:var(--shadow, none);}
+@media(max-width:600px){.ptabs{justify-content:flex-start;}}
+.tab-panel[hidden]{display:none !important;}
+.tab-panel [id]{scroll-margin-top:110px;}  /* เผื่อ topbar + แถบแท็บที่ติดด้านบน */
+
+/* ══════════════════════════════════════════════════════
    COUNTRIES
 ══════════════════════════════════════════════════════ */
 .country-grid{display:flex;flex-wrap:wrap;gap:9px;}
@@ -608,6 +629,18 @@ footer span{color:var(--cyan);}
   </div>
   <div class="status-dot">Available · APAC</div>
 </nav>
+
+<!-- ══════════════════════════════════════════════
+     PROFILE TABS (Profile · Gallery · Articles · NiceLabel)
+══════════════════════════════════════════════════ -->
+<div class="ptabs" role="tablist">
+  <a class="ptab active" href="#profile" data-tab="profile" role="tab" aria-selected="true">Profile</a>
+  <a class="ptab" href="#gallery" data-tab="gallery" role="tab" aria-selected="false">Gallery</a>
+  <a class="ptab" href="#articles" data-tab="articles" role="tab" aria-selected="false">Articles</a>
+  <a class="ptab" href="#nicelabel" data-tab="nicelabel" role="tab" aria-selected="false">NiceLabel</a>
+</div>
+
+<div class="tab-panel" data-tab="profile" role="tabpanel">
 
 <!-- ══════════════════════════════════════════════
      HERO
@@ -944,12 +977,37 @@ footer span{color:var(--cyan);}
 <div class="glow-line"></div>
 
 <!-- ══════════════════════════════════════════════
+     CONTACT
+══════════════════════════════════════════════════ -->
+<section class="section" id="contact">
+  <div class="container">
+    <div class="fade-up" style="margin-bottom:20px;">
+      <div class="sec-label">05 // Contact</div>
+      <h2 class="sec-title">Get In <span class="hl">Touch</span></h2>
+    </div>
+    <div class="glass fade-up">
+      <div class="glass-title">Contact Information</div>
+      <div class="contact-grid">
+        <div class="contact-item"><span class="ci-icon">✉️</span> <a href="mailto:rukphonp@gmail.com">rukphonp@gmail.com</a></div>
+        <div class="contact-item"><span class="ci-icon">📍</span> Bangkok Metropolitan Area · APAC</div>
+        <div class="contact-item"><span class="ci-icon">🔗</span> <a href="https://www.linkedin.com/in/rukphong" target="_blank">linkedin.com/in/rukphong</a></div>
+        <div class="contact-item"><span class="ci-icon">🌐</span> English (Professional) · Thai (Native)</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+</div><!-- /tab-panel profile -->
+
+<div class="tab-panel" data-tab="gallery" role="tabpanel" hidden>
+
+<!-- ══════════════════════════════════════════════
      GALLERY · ACE OF INNOVATION (ย้ายมาจาก Google Site เดิม)
 ══════════════════════════════════════════════════ -->
 <section class="section" id="gallery">
   <div class="container">
     <div class="fade-up" style="margin-bottom:20px;">
-      <div class="sec-label">05 // Gallery</div>
+      <div class="sec-label">06 // Gallery</div>
       <h2 class="sec-title">Ace of <span class="hl">Innovation</span></h2>
     </div>
     <div class="glass fade-up">
@@ -1006,7 +1064,9 @@ footer span{color:var(--cyan);}
   </div>
 </section>
 
-<div class="glow-line"></div>
+</div><!-- /tab-panel gallery -->
+
+<div class="tab-panel" data-tab="articles" role="tabpanel" hidden>
 
 <!-- ══════════════════════════════════════════════
      WMS ARTICLES (ย้ายมาจาก Google Site เดิม)
@@ -1014,7 +1074,7 @@ footer span{color:var(--cyan);}
 <section class="section" id="articles">
   <div class="container">
     <div class="fade-up" style="margin-bottom:20px;">
-      <div class="sec-label">06 // Articles</div>
+      <div class="sec-label">07 // Articles</div>
       <h2 class="sec-title">WMS <span class="hl">Articles</span></h2>
     </div>
     <div class="glass fade-up article" lang="th" style="margin-bottom:20px;">
@@ -1042,7 +1102,9 @@ footer span{color:var(--cyan);}
   </div>
 </section>
 
-<div class="glow-line"></div>
+</div><!-- /tab-panel articles -->
+
+<div class="tab-panel" data-tab="nicelabel" role="tabpanel" hidden>
 
 <!-- ══════════════════════════════════════════════
      NICE LABEL ACTIVITIES (ย้ายมาจาก Google Site เดิม)
@@ -1050,7 +1112,7 @@ footer span{color:var(--cyan);}
 <section class="section" id="nicelabel">
   <div class="container">
     <div class="fade-up" style="margin-bottom:20px;">
-      <div class="sec-label">07 // Workshop</div>
+      <div class="sec-label">08 // Workshop</div>
       <h2 class="sec-title">Nice Label <span class="hl">Activities</span></h2>
     </div>
     <div class="glass fade-up article">
@@ -1098,28 +1160,8 @@ footer span{color:var(--cyan);}
   </div>
 </section>
 
-<div class="glow-line"></div>
+</div><!-- /tab-panel nicelabel -->
 
-<!-- ══════════════════════════════════════════════
-     CONTACT
-══════════════════════════════════════════════════ -->
-<section class="section" id="contact">
-  <div class="container">
-    <div class="fade-up" style="margin-bottom:20px;">
-      <div class="sec-label">08 // Contact</div>
-      <h2 class="sec-title">Get In <span class="hl">Touch</span></h2>
-    </div>
-    <div class="glass fade-up">
-      <div class="glass-title">Contact Information</div>
-      <div class="contact-grid">
-        <div class="contact-item"><span class="ci-icon">✉️</span> <a href="mailto:rukphonp@gmail.com">rukphonp@gmail.com</a></div>
-        <div class="contact-item"><span class="ci-icon">📍</span> Bangkok Metropolitan Area · APAC</div>
-        <div class="contact-item"><span class="ci-icon">🔗</span> <a href="https://www.linkedin.com/in/rukphong" target="_blank">linkedin.com/in/rukphong</a></div>
-        <div class="contact-item"><span class="ci-icon">🌐</span> English (Professional) · Thai (Native)</div>
-      </div>
-    </div>
-  </div>
-</section>
 
 <footer>
   <span>$ rukphong.dev</span> &nbsp;·&nbsp;
@@ -1264,6 +1306,32 @@ function animateCounter(el) {
   document.querySelectorAll('.career-yrs').forEach(el => { el.textContent = careerYears; });
   const kpi = document.getElementById('kpi-years');
   if (kpi) kpi.dataset.target = careerYears;
+})();
+
+/* ── 3c. Profile tabs (Profile · Gallery · Articles · NiceLabel) ── */
+(function() {
+  const panels = document.querySelectorAll('.tab-panel');
+  const btns   = document.querySelectorAll('.ptab');
+  const tabOf  = id => {
+    const el = id && document.getElementById(id);
+    const p  = el && el.closest('.tab-panel');
+    return p ? p.dataset.tab : 'profile';
+  };
+  function route() {
+    const id  = decodeURIComponent(location.hash.slice(1));
+    const tab = [...panels].some(p => p.dataset.tab === id) ? id : tabOf(id);
+    panels.forEach(p => { p.hidden = p.dataset.tab !== tab; });
+    btns.forEach(b => {
+      const on = b.dataset.tab === tab;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-selected', on);
+    });
+    const target = id && document.getElementById(id);
+    if (tab === 'profile' && target) target.scrollIntoView();
+    else window.scrollTo(0, 0);
+  }
+  window.addEventListener('hashchange', route);
+  route();
 })();
 
 /* ── 4. Intersection Observer (fade-up + skill bars + counters) ─ */
