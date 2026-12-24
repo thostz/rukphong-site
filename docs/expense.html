@@ -321,7 +321,7 @@ async function scanSlip(input) {
     const j = await gsPost('scanSlip', { image, mimeType: 'image/jpeg' });
     if (j && j.ok) {
       const amt = Number(j.amount).toLocaleString('th-TH', { minimumFractionDigits: 2 });
-      showSlipMsg(`✅ บันทึกจากสลิปแล้ว\n💰 ฿${amt}  📂 ${j.category}` + (j.merchant ? `  🏪 ${j.merchant}` : '') +
+      showSlipMsg(`✅ บันทึกจากสลิปแล้ว\n📅 ${j.date}${j.dateFound === false ? ' (อ่านวันที่บนสลิปไม่ได้ ใช้วันนี้แทน)' : ''}\n💰 ฿${amt}  📂 ${j.category}` + (j.merchant ? `  🏪 ${j.merchant}` : '') +
                   `\nถ้าไม่ถูก กด ✏️ ที่รายการเพื่อแก้ไข`, true);
       await load();
     } else {
