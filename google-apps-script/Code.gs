@@ -551,9 +551,11 @@ function ocrWithDrive(blob) {
   let fileId = null;
   try {
     const file = Drive.Files.insert(
-      { title: 'slip_ocr_' + Date.now(), mimeType: 'application/vnd.google-apps.document' },
+      // mimeType ต้องเป็นชนิดของรูปต้นทาง ถ้าใส่เป็น Google Doc จะ error "OCR is not supported"
+      // (ocr: true แปลงผลลัพธ์เป็น Google Doc ให้เอง)
+      { title: 'slip_ocr_' + Date.now(), mimeType: blob.getContentType() || 'image/jpeg' },
       blob,
-      { convert: true, ocr: true, ocrLanguage: 'th' }
+      { ocr: true, ocrLanguage: 'th' }
     );
     fileId = file.id;
     const doc  = DocumentApp.openById(fileId);
