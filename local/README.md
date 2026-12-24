@@ -51,8 +51,8 @@ Apps Script ──► Google Sheet "OS-ข้อมูล" ◄── หน้�
    `~/Library/CloudStorage/OneDrive-<ชื่อ>/Desktop/Sandbox` (ตั้งให้ Always keep on this device ถ้าอยากให้ Claude อ่านตอน offline)
 2. clone แล้วตั้งค่า
    ```
-   git clone https://github.com/thostz/rukphong-site ~/Developer/rukphong-site
-   cd ~/Developer/rukphong-site/local
+   git clone https://github.com/thostz/rukphong-site ~/Desktop/Sandbox/rukphong-site
+   cd ~/Desktop/Sandbox/rukphong-site/local
    cp .env.example .env
    cp .claude/settings.local.example.json .claude/settings.local.json
    ```
@@ -60,6 +60,7 @@ Apps Script ──► Google Sheet "OS-ข้อมูล" ◄── หน้�
 3. ทดสอบ: `python3 os_api.py config` แล้ว `python3 os_api.py list --open`
 4. รันแบบมีคนเฝ้าครั้งแรก: `claude` → `/login` แล้ว `claude --chrome` → `/chrome` → `/sync-projects` → `/morning-brief`
 5. ตั้งเวลา (launchd, เวลาเดียวกับตารางด้านล่าง): `./schedule-mac.sh` ; ลบ: `./schedule-mac.sh --remove` ; รันเองครั้งเดียว: `./run.sh "morning-brief"`
+   ถ้า repo อยู่ใน `~/Desktop` (หรือ Documents/Downloads) macOS จะไม่ให้งานตั้งเวลาเข้าถึงโฟลเดอร์นั้น: System Settings → Privacy & Security → Full Disk Access → กด + เพิ่ม `/bin/bash` (ดู error "Operation not permitted" ใน `logs/launchd.log`)
 
 ### ใช้สองเครื่อง (Windows + Mac)
 - โค้ด / skills: `git pull` ก่อนเริ่มงาน `git push` หลังแก้ ทั้งสองเครื่องใช้ repo เดียวกัน
