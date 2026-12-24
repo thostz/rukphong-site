@@ -19,7 +19,7 @@ Apps Script ──► Google Sheet "OS-ข้อมูล" ◄── หน้�
 
 1. **Apps Script** (ทำครั้งเดียว ต้องทำก่อน)
    - เปิดโปรเจกต์ Apps Script เดิม วางโค้ดจาก `google-apps-script/Code.gs` ทั้งไฟล์
-   - Project Settings → Script Properties → เพิ่ม `OS_TOKEN` = ข้อความลับยาวๆ (แนะนำมาก เพราะ GS_URL อยู่ใน repo public)
+   - Project Settings → Script Properties → เพิ่ม `OS_TOKEN` = ข้อความลับยาวๆ (**ต้องตั้ง** ไม่งั้น API ปฏิเสธทุกคำขอ เพราะ GS_URL อยู่ใน repo public)
    - Deploy → Manage deployments → Edit → **New version** (URL เดิมไม่เปลี่ยน)
    - (แนะนำ) Triggers → Add Trigger → `osDailyBrief` → Time-driven → Day timer → 7am–8am
      = Morning Brief ทำงานบน Google ทุกเช้า แม้ laptop ปิด
