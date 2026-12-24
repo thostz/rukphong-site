@@ -6,6 +6,7 @@
 <title>Expense — Rukphong</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 <script src="config.js"></script>
+<script src="slip-reader.js"></script>
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
   * { box-sizing: border-box; }
@@ -91,7 +92,7 @@
       <button class="btn btn-primary btn-sm" id="slipBtn" onclick="document.getElementById('slipInput').click()">📸 สแกนสลิป</button>
     </div>
   </div>
-  <div id="slipMsg" style="display:none; padding:10px 14px; border-radius:8px; margin-bottom:12px; font-size:0.85em; white-space:pre-line"></div>
+  <div id="slipMsg" role="status" style="display:none; padding:10px 14px; border-radius:8px; margin-bottom:12px; font-size:0.85em; white-space:pre-line"></div>
   <div class="form-section">
     <input type="hidden" id="editId">
     <div class="form-grid">
@@ -120,7 +121,7 @@
       </div>
     </div>
     <div style="margin-top:14px; display:flex; gap:8px;">
-      <button class="btn btn-primary" onclick="saveExpense()">💾 Save</button>
+      <button class="btn btn-primary" id="saveBtn" onclick="saveExpense()">💾 Save</button>
       <button class="btn btn-sm" style="background:var(--bg);color:var(--muted);border:1px solid var(--border-strong)" onclick="clearForm()">Clear</button>
     </div>
   </div>
@@ -251,8 +252,15 @@ async function saveExpense() {
     category: cat,
     payment:  document.getElementById('fPayment').value,
     notes:    document.getElementById('fNotes').value,
+    slip_ref: _slipRef,
   };
-  await gsPost('saveExpense', record);
+  const dup = !document.getElementById('editId').value && findSlipDup(_slipRef);
+  if (dup) { alert(`สลิปนี้บันทึกไปแล้ว (${dup.date} ฿${dup.amount})`); return; }
+  const btn = document.getElementById('saveBtn');
+  btn.disabled = true;
+  const j = await gsPost('saveExpense', record);
+  btn.disabled = false;
+  if (!j || !j.ok) { alert('บันทึกไม่สำเร็จ ข้อมูลยังอยู่ในฟอร์ม ลองกด Save อีกครั้ง'); return; }
   clearForm();
   await load();
 }
@@ -260,6 +268,7 @@ async function saveExpense() {
 function editRow(id) {
   const r = _data.find(e => e.id === id);
   if (!r) return;
+  clearSlip();
   document.getElementById('editId').value   = r.id;
   document.getElementById('fDate').value    = r.date;
   document.getElementById('fAmount').value  = r.amount;
@@ -276,13 +285,38 @@ async function deleteRow(id) {
 }
 
 function clearForm() {
+  clearSlip();
   ['editId','fAmount','fNotes'].forEach(id => document.getElementById(id).value = '');
   document.getElementById('fDate').value = new Date().toISOString().slice(0,10);
   document.getElementById('fCategory').value = '';
   document.getElementById('fPayment').value = '';
 }
 
-// ── Slip scan (OCR ใน Apps Script แล้วบันทึกอัตโนมัติ) ───────────
+// ── Slip scan ─────────────────────────────────────────────────
+// อ่านในเครื่อง (slip-reader.js) ไม่ใช้ API แล้วเติมฟอร์มให้ตรวจก่อน Save
+let _slipRef = '';      // เลขสลิปของรายการที่อยู่ในฟอร์ม
+
+function clearSlip() {
+  _slipRef = '';
+  document.getElementById('slipMsg').style.display = 'none';
+}
+
+function findSlipDup(ref) {
+  return ref ? _data.find(e => e.slip_ref && SlipReader.key(e.slip_ref) === SlipReader.key(ref)) : null;
+}
+
+function guessCategory(text) {
+  const t = text.toLowerCase();
+  if (/ร้านอาหาร|food|restaurant|mcdonald|kfc|pizza|burger|coffee|cafe|กาแฟ|ชา|ข้าว|หมู|ไก่|ปลา|ก๋วยเตี๋ยว|ส้มตำ|sushi|buffet|bakery/.test(t)) return 'อาหาร/เครื่องดื่ม';
+  if (/grab|bolt|taxi|mrt|bts|รถไฟ|รถเมล์|parking|จอดรถ|น้ำมัน|ptt|bangchak|esso/.test(t)) return 'เดินทาง';
+  if (/7-eleven|seven|lotus|big c|makro|tops|villa|supermarket|department|fashion|clothing|เสื้อ|กางเกง|รองเท้า/.test(t)) return 'ช้อปปิ้ง';
+  if (/โรงพยาบาล|hospital|clinic|pharmacy|เภสัช|drugstore|ยา|นวด|spa/.test(t)) return 'สุขภาพ';
+  if (/hotel|ที่พัก|resort|airbnb|agoda|booking/.test(t)) return 'ที่พัก';
+  if (/netflix|spotify|youtube|steam|game|cinema|sf|major|imax|concert/.test(t)) return 'ความบันเทิง';
+  if (/course|udemy|book|หนังสือ|เรียน|tutor|school|university/.test(t)) return 'การศึกษา';
+  return '';   // เดาไม่ได้ ให้ผู้ใช้เลือกเอง
+}
+
 function showSlipMsg(text, ok) {
   const el = document.getElementById('slipMsg');
   el.textContent = text;
@@ -291,44 +325,37 @@ function showSlipMsg(text, ok) {
   el.style.color = ok === false ? '#c0392b' : '#1A2340';
 }
 
-// ย่อรูปให้ด้านยาวไม่เกิน 1600px ก่อนส่ง (รูปจากกล้องมือถือใหญ่มาก)
-function slipToBase64(file) {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.onload = () => {
-      const scale = Math.min(1, 1600 / Math.max(img.width, img.height));
-      const c = document.createElement('canvas');
-      c.width = Math.round(img.width * scale);
-      c.height = Math.round(img.height * scale);
-      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-      URL.revokeObjectURL(img.src);
-      resolve(c.toDataURL('image/jpeg', 0.9).split(',')[1]);
-    };
-    img.onerror = () => reject(new Error('เปิดรูปไม่ได้'));
-    img.src = URL.createObjectURL(file);
-  });
-}
-
 async function scanSlip(input) {
   const file = input.files && input.files[0];
   input.value = '';
   if (!file) return;
+  clearForm();
   const btn = document.getElementById('slipBtn');
   btn.disabled = true;
-  showSlipMsg('⏳ กำลังอ่านสลิป...', null);
+  showSlipMsg('⏳ กำลังอ่านสลิปในเครื่อง...', null);
   try {
-    const image = await slipToBase64(file);
-    const j = await gsPost('scanSlip', { image, mimeType: 'image/jpeg' });
-    if (j && j.ok) {
-      const amt = Number(j.amount).toLocaleString('th-TH', { minimumFractionDigits: 2 });
-      showSlipMsg(`✅ บันทึกจากสลิปแล้ว\n📅 ${j.date}${j.dateFound === false ? ' (อ่านวันที่บนสลิปไม่ได้ ใช้วันนี้แทน)' : ''}\n💰 ฿${amt}  📂 ${j.category}` + (j.merchant ? `  🏪 ${j.merchant}` : '') +
-                  `\nถ้าไม่ถูก กด ✏️ ที่รายการเพื่อแก้ไข`, true);
-      await load();
-    } else {
-      showSlipMsg('❌ ' + ((j && j.error) || 'สแกนไม่สำเร็จ (ตรวจว่า deploy Apps Script เวอร์ชันใหม่แล้ว)'), false);
+    const r = await SlipReader.read(file, () =>
+      showSlipMsg('⏳ กำลังอ่านสลิปในเครื่อง...\nครั้งแรกต้องโหลดตัวอ่านประมาณ 8 MB', null));
+    const ref = SlipReader.refOf(r);
+    const dup = findSlipDup(ref);
+    if (dup) {
+      showSlipMsg(`⚠️ สลิปนี้บันทึกไปแล้ว (${dup.date} ฿${dup.amount} ${dup.category})`, false);
+      return;
     }
+    _slipRef = ref;
+    document.getElementById('fAmount').value = r.amount || '';
+    if (r.date) document.getElementById('fDate').value = r.date;
+    document.getElementById('fCategory').value = guessCategory(r.payee || '');
+    document.getElementById('fPayment').value = 'โอน';
+    document.getElementById('fNotes').value = r.payee ? (r.kind === 'slip' ? `Slip: ${r.payee}` : r.payee) : '';
+
+    const missing = [!r.amount && 'จำนวนเงิน', !r.date && 'วันที่ (ใส่วันนี้ไว้ก่อน)', !r.payee && 'ผู้รับ'].filter(Boolean);
+    showSlipMsg(
+      (r.kind === 'pay' ? 'ℹ️ นี่คือ QR รับเงิน ยังไม่ใช่หลักฐานว่าจ่ายแล้ว\n' : '') +
+      (missing.length ? `⚠️ อ่านไม่ได้: ${missing.join(', ')}\n` : '✅ อ่านสลิปแล้ว\n') +
+      'ตรวจข้อมูลและเลือกหมวดในฟอร์ม แล้วกด Save (ยังไม่ได้บันทึก)', missing.length ? null : true);
   } catch (e) {
-    showSlipMsg('❌ ' + e.message, false);
+    showSlipMsg('❌ ' + e.message + '\nกรอกเองในฟอร์มด้านล่างได้', false);
   } finally {
     btn.disabled = false;
   }

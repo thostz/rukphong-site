@@ -14,16 +14,19 @@ load_dotenv()
 TOKEN = os.environ["LINE_CHANNEL_ACCESS_TOKEN"]
 HEADERS_JSON = {"Authorization": f"Bearer {TOKEN}", "Content-Type": "application/json"}
 
-# ── ขนาดภาพ Rich Menu (2 แถว 3 คอลัมน์) ─────────────────────────────────────
+# ── ขนาดภาพ Rich Menu (2 แถว 4 คอลัมน์ ปุ่มกว้างใช้ span) ─────────────────────────────────────
 W, H = 2500, 843
-COLS, ROWS = 3, 2
-CW, CH = W // COLS, H // ROWS  # 833 x 421
+COLS, ROWS = 4, 2
+CW, CH = W // COLS, H // ROWS  # 625 x 421
 
 WEB_URL = "https://thostz.github.io/rukphong-site/"
+# อ่านสลิปในมือถือ ไม่ใช้ API — openExternalBrowser=1 ให้ LINE เปิดในเบราว์เซอร์หลัก (ใส่รหัส API ครั้งเดียว)
+SCAN_URL = WEB_URL + "expense.html?openExternalBrowser=1#slipBtn"
 
 # ทุกปุ่มต้องเป็นข้อความที่บอท Apps Script (google-apps-script/Code.gs → buildReply) ตอบได้
 # การบันทึกต้องพิมพ์ครบในบรรทัดเดียว (เช่น "จ่าย 150 อาหาร") จึงให้ปุ่ม "คำสั่ง" แสดงวิธีพิมพ์
 ITEMS = [
+    {"icon": "scan",         "label": "สแกนสลิป",        "action": {"type": "uri", "uri": SCAN_URL},                   "color": "#0891B2", "span": 2},
     {"icon": "money",        "label": "รายจ่ายวันนี้",   "action": {"type": "message", "text": "ดูรายจ่าย"},            "color": "#0D9488"},
     {"icon": "chart",        "label": "รายจ่ายเดือนนี้", "action": {"type": "message", "text": "ดูรายจ่าย เดือนนี้"},   "color": "#EA580C"},
     {"icon": "list_work",    "label": "งานค้าง",         "action": {"type": "message", "text": "ดูงาน"},                "color": "#2563EB"},
@@ -31,6 +34,17 @@ ITEMS = [
     {"icon": "globe",        "label": "เปิดแดชบอร์ด",    "action": {"type": "uri", "uri": WEB_URL},                    "color": "#DB2777"},
     {"icon": "help",         "label": "คำสั่ง/วิธีบันทึก", "action": {"type": "message", "text": "help"},             "color": "#475569"},
 ]
+
+
+def layout():
+    """ตำแหน่งปุ่ม (x, y, กว้าง, สูง) เรียงซ้ายไปขวา บนลงล่าง — ใช้ทั้งวาดภาพและพื้นที่กด"""
+    cells, slot = [], 0
+    for item in ITEMS:
+        span = item.get("span", 1)
+        cells.append((slot % COLS * CW, slot // COLS * CH, CW * span, CH))
+        slot += span
+    assert slot == COLS * ROWS, "จำนวนช่องไม่พอดีกับเมนู"
+    return cells
 
 
 SS = 2  # วาดใหญ่ 2 เท่าแล้วย่อลง เพื่อให้ขอบเรียบ
@@ -95,6 +109,10 @@ def draw_icon(d: ImageDraw.ImageDraw, kind: str, cx: int, cy: int, u: float):
     elif kind == "globe":  # แดชบอร์ด
         for x0, y0, x1, y1 in ((3, 3, 11, 13), (13, 3, 21, 9), (13, 11, 21, 21), (3, 15, 11, 21)):
             box(x0, y0, x1, y1, 1.8)
+    elif kind == "scan":  # กรอบสแกน
+        for x, y, sx, sy in ((3, 3, 1, 1), (21, 3, -1, 1), (3, 21, 1, -1), (21, 21, -1, -1)):
+            line((x, y + 5 * sy), (x, y), (x + 5 * sx, y))
+        line((7, 12), (17, 12))
     elif kind == "help":
         circle(12, 12, 10)
         d.arc([pt(8.5, 6), pt(15.5, 13)], start=180, end=45, fill="white", width=w)
@@ -104,9 +122,8 @@ def draw_icon(d: ImageDraw.ImageDraw, kind: str, cx: int, cy: int, u: float):
 
 def make_image(out_path: str = "rich_menu.png"):
     img = Image.new("RGB", (W * SS, H * SS), BG)
-    cells = [((i % COLS) * CW, (i // COLS) * CH) for i in range(len(ITEMS))]
     pad, radius = 14 * SS, 52 * SS
-    cards = [[x * SS + pad, y * SS + pad, (x + CW) * SS - pad, (y + CH) * SS - pad] for x, y in cells]
+    cards = [[x * SS + pad, y * SS + pad, (x + w) * SS - pad, (y + h) * SS - pad] for x, y, w, h in layout()]
 
     # เงานุ่มใต้การ์ด
     shadow = Image.new("L", img.size, 0)
@@ -116,7 +133,7 @@ def make_image(out_path: str = "rich_menu.png"):
     img.paste("#64748B", mask=shadow.filter(ImageFilter.GaussianBlur(12 * SS)))
 
     draw = ImageDraw.Draw(img)
-    font = find_thai_font(78 * SS)
+    font = find_thai_font(70 * SS)
     badge = 196 * SS
 
     for item, (x0, y0, x1, y1) in zip(ITEMS, cards):
@@ -145,11 +162,9 @@ def delete_old_menus():
 
 def create_menu() -> str:
     areas = []
-    for i, item in enumerate(ITEMS):
-        col = i % COLS
-        row = i // COLS
+    for item, (x, y, w, h) in zip(ITEMS, layout()):
         areas.append({
-            "bounds": {"x": col * CW, "y": row * CH, "width": CW, "height": CH},
+            "bounds": {"x": x, "y": y, "width": w, "height": h},
             "action": item["action"],
         })
 
