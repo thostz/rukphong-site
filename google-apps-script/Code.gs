@@ -8,6 +8,7 @@
 //    LINE_TOKEN      → LINE Channel Access Token
 //    OS_TOKEN        → รหัสของ API (ข้อความลับยาวๆ) ถ้าไม่ตั้ง เว็บและสคริปต์ในเครื่องจะใช้ไม่ได้
 //    LINE_OWNER_ID   → LINE user ID ของเจ้าของ (U + 32 ตัว) บอทรับเฉพาะคนนี้
+//  Services → เพิ่ม Drive API v2 (ใช้อ่านสลิป)
 //
 //  DEPLOY:
 //    Extensions → Apps Script → Deploy → New Deployment
@@ -35,7 +36,7 @@ const SH = {
 };
 
 const HDR = {
-  expense:    ['ID','วันที่','จำนวน','หมวดหมู่','วิธีชำระ','หมายเหตุ'],
+  expense:    ['ID','วันที่','จำนวน','หมวดหมู่','วิธีชำระ','หมายเหตุ','เลขสลิป'],
   task:       ['ID','วันที่','ชื่องาน','Priority','Status','Due','หมายเหตุ'],
   note:       ['ID','วันที่','หัวข้อ','เนื้อหา','หมวดหมู่'],
   portfolio:  ['ID','ชื่อ','วันที่สร้าง'],
@@ -47,7 +48,7 @@ const HDR = {
 };
 
 const FIELDS = {
-  expense:    ['id','date','amount','category','payment','notes'],
+  expense:    ['id','date','amount','category','payment','notes','slip_ref'],
   task:       ['id','date','title','priority','status','due','notes'],
   note:       ['id','date','title','content','category'],
   portfolio:  ['id','name','created_at'],
@@ -83,6 +84,10 @@ function getOrCreate(name, headers) {
       .setBackground('#1A2340')
       .setFontColor('#FFFFFF');
     sh.setFrozenRows(1);
+  } else if (sh.getLastColumn() < headers.length) {   // ชีตเดิมก่อนมีคอลัมน์ใหม่ → เติมหัวให้
+    const n = sh.getLastColumn();   // เติมเฉพาะช่องที่ขาด ไม่ทับหัวเดิม
+    sh.getRange(1, n + 1, 1, headers.length - n).setValues([headers.slice(n)]).setFontWeight('bold')
+      .setBackground('#1A2340').setFontColor('#FFFFFF');
   }
   return sh;
 }
@@ -230,11 +235,15 @@ function getExpenses() {
 }
 
 function saveExpense(r) {
-  if (r.id) deleteById('expense', r.id);
   const sh = getOrCreate(SH.expense, HDR.expense);
+  let slipRef = r.slip_ref || '';
+  if (r.id) {   // แก้รายการเดิม (ลบแล้วเพิ่มใหม่) — เก็บเลขสลิปเดิมไว้ ไม่งั้นส่งสลิปซ้ำได้
+    if (!slipRef) slipRef = (getExpenses().find(e => e.id === String(r.id)) || {}).slip_ref || '';
+    deleteById('expense', r.id);
+  }
   const id = r.id || uid();
   sh.appendRow([id, r.date || today(), Number(r.amount) || 0,
-    r.category || '', r.payment || '', r.notes || '']);
+    r.category || '', r.payment || '', r.notes || '', slipRef]);
   return { ok: true, id };
 }
 
@@ -383,26 +392,23 @@ function processSlipImage(messageId, token) {
       return '❌ อ่านข้อความจากรูปไม่ได้\nลองส่งรูปที่ชัดขึ้น หรือพิมพ์ "จ่าย [จำนวน] [หมวด]" แทน';
     }
 
-    // 3. Parse amount
-    const amount = parseSlipAmount(text);
-    if (!amount) {
+    // 3. อ่านยอด วันที่ เลขที่รายการ แล้วบันทึก (ไม่บันทึกถ้าซ้ำ)
+    const r = saveSlip(text);
+    if (r.noAmount) {
       return `📄 อ่านข้อความได้แต่ไม่พบจำนวนเงิน\n\n"${text.slice(0, 150)}"\n\nกรุณาพิมพ์:\nจ่าย [จำนวน] [หมวด]`;
     }
-
-    // 4. Detect category & merchant
-    const category = aiSlipCategory(text) || detectSlipCategory(text);
-    const merchant = detectMerchant(text);
-    const notes    = merchant ? `Slip: ${merchant}` : 'จาก Slip';
-
-    // 5. Save expense
-    saveExpense({ amount, category, notes });
-
-    const fmt = Number(amount).toLocaleString('th-TH', { minimumFractionDigits: 2 });
+    const fmt = Number(r.amount).toLocaleString('th-TH', { minimumFractionDigits: 2 });
+    if (r.duplicate) {
+      return `⚠️ สลิปนี้บันทึกไปแล้ว จึงไม่ได้บันทึกซ้ำ\n` +
+             `📅 ${thaiDate(r.date)}\n💰 ฿${fmt}\n📂 ${r.category}\n\n` +
+             `ถ้าเป็นคนละรายการ พิมพ์:\nจ่าย ${r.amount} [หมวด]`;
+    }
     return `✅ บันทึกจาก Slip อัตโนมัติ\n` +
+           `📅 ${thaiDate(r.date)}${r.dateFound ? '' : ' (อ่านวันที่บนสลิปไม่ได้ ใช้วันนี้แทน)'}\n` +
            `💰 ฿${fmt}\n` +
-           `📂 ${category}` +
-           (merchant ? `\n🏪 ${merchant}` : '') +
-           `\n\nถ้าหมวดไม่ถูก พิมพ์:\nจ่าย ${Math.round(amount)} [หมวด]`;
+           `📂 ${r.category}` +
+           (r.merchant ? `\n🏪 ${r.merchant}` : '') +
+           `\n\nถ้าข้อมูลไม่ถูก แก้ได้ที่หน้า Expense บนเว็บ`;
 
   } catch (e) {
     Logger.log('Slip OCR error: ' + e);
@@ -418,18 +424,114 @@ function scanSlipApi(r) {
     const text = ocrWithDrive(blob);
     if (!text || text.trim().length < 3) return { ok: false, error: 'อ่านข้อความจากรูปไม่ได้ ลองรูปที่ชัดขึ้น' };
 
-    const amount = parseSlipAmount(text);
-    if (!amount) return { ok: false, error: 'อ่านข้อความได้แต่ไม่พบจำนวนเงิน', text: text.slice(0, 300) };
-
-    const category = aiSlipCategory(text) || detectSlipCategory(text);
-    const merchant = detectMerchant(text);
-    const notes    = merchant ? `Slip: ${merchant}` : 'จาก Slip';
-    const saved    = saveExpense({ amount, category, notes });
-    return { ok: true, id: saved.id, date: today(), amount, category, merchant, notes };
+    const r2 = saveSlip(text);
+    if (r2.noAmount) return { ok: false, error: 'อ่านข้อความได้แต่ไม่พบจำนวนเงิน', text: text.slice(0, 300) };
+    if (r2.duplicate) return Object.assign(r2, { ok: false, error: `สลิปนี้บันทึกไปแล้ว (${thaiDate(r2.date)} ฿${r2.amount}) จึงไม่ได้บันทึกซ้ำ` });
+    return Object.assign({ ok: true }, r2);
   } catch (e) {
     Logger.log('scanSlipApi error: ' + e);
     return { ok: false, error: e.message };
   }
+}
+
+// ใช้ร่วมกันทั้ง LINE และเว็บ: ข้อความจาก OCR → ตรวจซ้ำ → บันทึก
+function saveSlip(text) {
+  const amount = parseSlipAmount(text);
+  if (!amount) return { noAmount: true };
+
+  const when = parseSlipDate(text);
+  const date = when.date || today();
+  const ref  = parseSlipRef(text) ||
+    // ไม่มีเลขที่รายการ → ใช้วัน+เวลา+ยอดแทน (ต้องมีเวลา ไม่งั้นซื้อของราคาเดิมวันเดียวกันจะโดนนับว่าซ้ำ)
+    (when.date && when.time ? `at:${when.date} ${when.time} ฿${amount}` : '');
+
+  const findDup = () => ref ? getExpenses().find(e => _slipKey(e.slip_ref) === _slipKey(ref)) : null;
+  const dupOut  = d => ({ duplicate: true, id: d.id, date: d.date.slice(0, 10), amount: Number(d.amount), category: d.category });
+
+  let dup = findDup();
+  if (dup) return dupOut(dup);   // รู้ว่าซ้ำก่อน ไม่ต้องเรียก Gemini
+
+  const category = aiSlipCategory(text) || detectSlipCategory(text);
+  const merchant = detectMerchant(text);
+  const notes    = merchant ? `Slip: ${merchant}` : 'จาก Slip';
+
+  // ส่งหลายรูปพร้อมกัน LINE จะเรียกสคริปต์ขนานกัน จึงล็อกแล้วเช็กซ้ำอีกรอบก่อนเขียน
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    dup = findDup();
+    if (dup) return dupOut(dup);
+    const saved = saveExpense({ date, amount, category, notes, slip_ref: ref });
+    SpreadsheetApp.flush();
+    return { id: saved.id, date, dateFound: !!when.date, amount, category, merchant, notes };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// OCR สลับ O/0 และ I/L/1 ได้ จึงเทียบแบบไม่แยกตัวเหล่านี้
+function _slipKey(ref) {
+  return String(ref || '').toUpperCase().replace(/O/g, '0').replace(/[IL]/g, '1');
+}
+
+const TH_MONTHS = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+
+function thaiDate(ymd) {   // 2026-12-15 → 15 ธ.ค. 2569
+  const p = String(ymd).slice(0, 10).split('-').map(Number);
+  return `${p[2]} ${TH_MONTHS[p[1] - 1]} ${p[0] + 543}`;
+}
+
+// หาวันที่จ่ายบนสลิป → {date:'yyyy-MM-dd', time:'HH:mm'} (ไม่พบ = ค่าว่าง)
+function parseSlipDate(text) {
+  const t = String(text).replace(/[๐-๙]/g, d => '๐๑๒๓๔๕๖๗๘๙'.indexOf(d));
+  const MONTHS = [
+    'ม\\.?\\s?ค|มกราคม|jan(?:uary)?', 'ก\\.?\\s?พ|กุมภาพันธ์|feb(?:ruary)?', 'มี\\.?\\s?ค|มีนาคม|mar(?:ch)?',
+    'เม\\.?\\s?ย|เมษายน|apr(?:il)?', 'พ\\.?\\s?ค|พฤษภาคม|may', 'มิ\\.?\\s?ย|มิถุนายน|june?',
+    'ก\\.?\\s?ค|กรกฎาคม|july?', 'ส\\.?\\s?ค|สิงหาคม|aug(?:ust)?', 'ก\\.?\\s?ย|กันยายน|sep(?:t|tember)?',
+    'ต\\.?\\s?ค|ตุลาคม|oct(?:ober)?', 'พ\\.?\\s?ย|พฤศจิกายน|nov(?:ember)?', 'ธ\\.?\\s?ค|ธันวาคม|dec(?:ember)?',
+  ];
+  const found = [];   // {i, end, y, m, d}
+  MONTHS.forEach((name, k) => {
+    const re = new RegExp(`(?:^|\\D)(\\d{1,2})\\s*(?:${name})[.,]*\\s*(\\d{4}|\\d{2})(?!\\d)`, 'gi');
+    let m; while ((m = re.exec(t))) found.push({ i: m.index, end: re.lastIndex, d: +m[1], m: k + 1, y: m[2] });
+  });
+  let m;
+  const dmy = /(?:^|[^\d\/.-])(\d{1,2})([\/.-])(\d{1,2})\2(\d{4}|\d{2})(?![\d\/-])/g;
+  while ((m = dmy.exec(t))) found.push({ i: m.index, end: dmy.lastIndex, d: +m[1], m: +m[3], y: m[4] });
+  const iso = /(?:^|\D)(\d{4})-(\d{2})-(\d{2})(?!\d)/g;
+  while ((m = iso.exec(t))) found.push({ i: m.index, end: iso.lastIndex, d: +m[3], m: +m[2], y: m[1] });
+
+  const now = today();
+  const oldest = `${Number(now.slice(0, 4)) - 2}${now.slice(4)}`;
+  found.sort((a, b) => a.i - b.i);
+  for (const f of found) {
+    let y = Number(f.y);
+    if (y < 100) y += y >= 60 ? 2500 : 2000;   // 69 = พ.ศ. 2569, 26 = ค.ศ. 2026
+    if (y > 2400) y -= 543;
+    const dt = new Date(Date.UTC(y, f.m - 1, f.d));
+    if (dt.getUTCMonth() !== f.m - 1 || dt.getUTCDate() !== f.d) continue;   // เช่น 31 ก.พ.
+    const date = dt.toISOString().slice(0, 10);
+    if (date > now || date < oldest) continue;   // อนาคตหรือเก่าเกิน 2 ปี = น่าจะอ่านผิด
+    const tm = t.slice(f.end, f.end + 30).match(/(?:^|\D)([01]?\d|2[0-3])[:.]([0-5]\d)(?!\d)/);
+    return { date, time: tm ? `${tm[1].padStart(2, '0')}:${tm[2]}` : '' };
+  }
+  return { date: '', time: '' };
+}
+
+// เลขที่รายการ/รหัสอ้างอิงของธนาคาร → 'ref:XXXX' (มีคำนำหน้ากันชีตแปลงเลขยาวเป็นตัวเลขแล้วปัดทิ้ง)
+// ต้องอยู่หลังคำกำกับเท่านั้น เพราะเลข biller/ref ของร้านบนสลิปเหมือนเดิมทุกครั้งที่จ่าย
+function parseSlipRef(text) {
+  // (?!...) = ข้าม "หมายเลขอ้างอิง 1/2" ซึ่งเป็นเลขลูกค้าของบิล ใช้ซ้ำทุกเดือน
+  const label = /(?:เลขที่\s*(?:รายการ|อ้างอิง|ธุรกรรม)|(?:รหัส|หมายเลข)\s*(?:อ้างอิง|รายการ|ธุรกรรม)|(?:transaction|reference|ref\.?)\s*(?:id|no\.?|number|code))(?!\s*[12]\s*(?:\D|$))/ig;
+  let m;
+  while ((m = label.exec(text))) {
+    const lines = text.slice(label.lastIndex, label.lastIndex + 160).split('\n');
+    for (const line of lines) {
+      const v = line.replace(/^[\s:.]+/, '').replace(/[\s-]/g, '').toUpperCase();
+      if (/^[A-Z0-9]{10,40}$/.test(v) && (v.match(/\d/g) || []).length >= 6) return 'ref:' + v;
+    }
+  }
+  return '';
 }
 
 function replyInProgress() {} // placeholder
