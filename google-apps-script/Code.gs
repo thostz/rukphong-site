@@ -8,7 +8,7 @@
 //    LINE_TOKEN      → LINE Channel Access Token
 //    OS_TOKEN        → รหัสของ API (ข้อความลับยาวๆ) ถ้าไม่ตั้ง เว็บและสคริปต์ในเครื่องจะใช้ไม่ได้
 //    LINE_OWNER_ID   → LINE user ID ของเจ้าของ (U + 32 ตัว) บอทรับเฉพาะคนนี้
-//    GEMINI_API_KEY  → จัดหมวดข้อความที่พิมพ์ (ไม่ใช้กับสลิป)
+//    GEMINI_API_KEY  → จัดหมวดข้อความที่กฎในโค้ดไม่รู้จัก และข้อความยาว (ไม่ใช้กับสลิป)
 //  Services → เพิ่ม Drive API v2 (อ่านสลิปที่ส่งทาง LINE)
 //
 //  DEPLOY:
@@ -759,7 +759,7 @@ function buildReply(text) {
       `💰 บันทึกรายจ่าย\n` +
       `  จ่าย 150 อาหาร\n` +
       `  จ่าย 500 ช้อปปิ้ง กระเป๋า\n` +
-      `  กาแฟ 65  (AI จัดหมวดให้)\n\n` +
+      `  กาแฟ 65  (จัดหมวดให้อัตโนมัติ)\n\n` +
       `✅ จัดการงาน\n` +
       `  งาน ชื่องาน\n` +
       `  งาน งานด่วน #high\n` +
@@ -897,11 +897,62 @@ function _saveClassified(classified) {
 
 const EXPENSE_CATEGORIES = ['อาหาร/เครื่องดื่ม', 'เดินทาง', 'ช้อปปิ้ง', 'สุขภาพ', 'ที่พัก', 'ความบันเทิง', 'การศึกษา', 'อื่นๆ'];
 
-// หมวดของสลิป — คืน null ถ้าใช้ AI ไม่ได้ ให้ผู้เรียกไปใช้การจับคำ (detectSlipCategory)
+// คำที่รู้จักของแต่ละหมวด — เทียบกับต้นคำ (กาแฟ → กาแฟเย็น) เพิ่มคำใหม่ได้ที่นี่
+const QUICK_WORDS = {
+  'อาหาร/เครื่องดื่ม': /^(?:กาแฟ|ชา(?:$|เย็น|เขียว|นม|ไทย|ไข่มุก|มะนาว|ดำ)|โกโก้|นม(?:$|สด|เย็น)|น้ำ(?:เปล่า|ดื่ม|ส้ม|ผลไม้|ปั่น|แข็ง|อัดลม)|ข้าว|อาหาร(?:$|เช้า|กลางวัน|เที่ยง|เย็น|ว่าง|ตามสั่ง)|ก๋วยเตี๋ยว|ก๋วยจั๊บ|บะหมี่|มาม่า|ราเมน|ผัดไทย|ผัดกะเพรา|กะเพรา|กระเพรา|ส้มตำ|ไก่(?:ทอด|ย่าง)|หมู(?:กระทะ|ปิ้ง|ย่าง|ทอด)|ลูกชิ้น|สเต็ก|ชาบู|สุกี้|ซูชิ|พิซซ่า|เบอร์เกอร์|ขนม|เค้ก|ไอติม|ไอศกรีม|ผลไม้|บุฟเฟ่ต์|เบียร์|coffee|latte|americano|starbucks|kfc|mcdonald|pizza|burger|sushi|buffet|bakery|lunch|dinner|breakfast)/,
+  'เดินทาง':     /^(?:แท็กซี่|แทกซี่|วิน(?:$|มอไซ|มอเตอร์ไซค์)|มอไซ|มอเตอร์ไซค์รับจ้าง|รถ(?:เมล์|ไฟ|ไฟฟ้า|ตู้|ทัวร์|แท็กซี่)|บีทีเอส|เรือ(?:$|ด่วน)|ตั๋ว(?:รถ|เครื่องบิน)|ทางด่วน|จอดรถ|ที่จอดรถ|น้ำมัน(?:$|รถ)|เติมน้ำมัน|taxi|grab$|bolt$|bts$|mrt$|parking|ptt$|bangchak)/,
+  'ช้อปปิ้ง':    /^(?:เสื้อ|กางเกง|กระโปรง|รองเท้า|กระเป๋า|ถุงเท้า|เครื่องสำอาง|ลิปสติก|ของใช้|สบู่|แชมพู|ยาสีฟัน|ยาสระผม|ผงซักฟอก|shopee|lazada|uniqlo)/,
+  'สุขภาพ':      /^(?:ยา(?:$|แก้|พารา|ลด|ดม|หม่อง)|พารา(?:$|เซตามอล)|วิตามิน|หมอ(?:$|ฟัน)|หาหมอ|ทำฟัน|โรงพยาบาล|คลินิก|ฟิตเนส|นวด|hospital|clinic|pharmacy|fitness|gym$)/,
+  'ที่พัก':        /^(?:ค่าห้อง|ที่พัก|โรงแรม|หอพัก|รีสอร์ต|รีสอร์ท|เช่า(?:ห้อง|บ้าน|คอนโด)|hotel|airbnb|agoda)/,
+  'ความบันเทิง':  /^(?:หนัง(?:$|โรง)|ดูหนัง|ตั๋วหนัง|คอนเสิร์ต|เกม|คาราโอเกะ|netflix|spotify|youtube|steam$|disney)/,
+  'การศึกษา':    /^(?:หนังสือ|คอร์ส|เรียนพิเศษ|ค่าเทอม|สมุด|ปากกา|ดินสอ|udemy|coursera)/,
+};
+
+// มีคำพวกนี้ = อาจไม่ใช่เงินที่จ่ายไปแล้ว หรือเลขอาจไม่ใช่ยอดเงิน → ให้ Gemini ตัดสิน
+const QUICK_UNSURE = /[?%:\/#@]|นัด|จะ|อยาก|พรุ่งนี้|มะรืน|หน้า|ไหม|มั้ย|หรือ|เท่าไ|กี่|โทร|เบอร์(?!เกอร์)|วันที่|เวลา|โมง|ทุ่ม|(?:^|\d ?)เที่ยว|รอบ|ชั้น|เลขที่|ห้อง\s*\d|สาย\s*\d|เตือน|อย่าลืม|ต้อง|งบ|แผน|ราคา|ลด\s*\d|ส่วนลด|ยังไม่|ไม่ได้|ยกเลิก|คืน|กับ|และ|แมว|หมา|สุนัข|ได้รับ|รับเงิน|ขาย|ฟรี|เลี้ยง|เมื่อวาน|budget|tomorrow|refund/;
+
+// "กาแฟ 65", "ค่าแท็กซี่ 120 บาท", "65 กาแฟ" → { amount, category, notes }
+// คืน null เมื่อไม่แน่ใจ (ไม่รู้จักคำ เข้าหลายหมวด มีเลขหลายตัว)
+function parseQuickExpense(text) {
+  const t = text.trim().replace(/\s+/g, ' ');
+  const lo = t.toLowerCase();
+  if (t.length > 60 || /[\n\r]/.test(text.trim()) || QUICK_UNSURE.test(lo)) return null;
+
+  const num = '(\\d{1,3}(?:,\\d{3})+(?:\\.\\d{1,2})?|\\d+(?:\\.\\d{1,2})?)';
+  const baht = '(บาท|฿|\\.-|thb)';
+  let m = t.match(new RegExp(`^([^\\d฿]+?) ?฿? ?${num} ?${baht}?$`, 'i'));
+  let label, raw, unit;
+  if (m) { label = m[1]; raw = m[2]; unit = m[3]; }
+  else {
+    m = t.match(new RegExp(`^฿?${num} ?${baht}? ?([^\\d]+)$`, 'i'));
+    if (!m) return null;
+    raw = m[1]; unit = m[2]; label = m[3];
+    if (!unit && Number(raw.replace(/,/g, '')) < 20) return null;   // "2 กาแฟ" อาจเป็นจำนวนแก้ว
+  }
+
+  const amount = Number(raw.replace(/,/g, ''));
+  if (!(amount > 0) || amount >= 100000 || /^0\d/.test(raw)) return null;
+  if (!unit && /^(?:20[2-3]\d|25[6-8]\d)$/.test(raw)) return null;   // อาจเป็นปี
+
+  const words = label.trim().toLowerCase().split(' ');
+  const hit = Object.keys(QUICK_WORDS).filter(cat => words.some(w =>
+    [w, w.replace(/^(?:จ่ายค่า|จ่าย|ซื้อ|กิน|ค่า)/, '')].some(x => x && QUICK_WORDS[cat].test(x))));
+  return hit.length === 1 ? { amount, category: hit[0], notes: label.trim() } : null;
+}
+
+function _saveQuick(r) {
+  saveExpense(r);
+  return `✅ บันทึกรายจ่าย\n💰 ${r.amount.toLocaleString('th-TH', { minimumFractionDigits: 2 })} บาท\n` +
+         `📂 ${r.category}\n📝 ${r.notes}`;
+}
 
 // ข้อความสั้นแบบธรรมชาติ เช่น "กาแฟ 65" — คืน '' ถ้าไม่ใช่รายจ่าย (บอทไม่ตอบ)
+// ใช้กฎในโค้ดก่อน (ฟรี) เรียก Gemini เฉพาะข้อความที่กฎไม่แน่ใจ
 function quickExpense(text) {
-  if (!/\d/.test(text) || !P.getProperty('GEMINI_API_KEY')) return '';
+  if (!/\d/.test(text)) return '';
+  const local = parseQuickExpense(text);
+  if (local) return _saveQuick(local);
+  if (!P.getProperty('GEMINI_API_KEY')) return '';
 
   const r = _geminiJson(
     `ข้อความนี้เป็นการบันทึกเงินที่จ่ายไปแล้วหรือไม่\n"${text}"\n\n` +
@@ -918,9 +969,7 @@ function quickExpense(text) {
 
   const category = EXPENSE_CATEGORIES.indexOf(r.category) >= 0 ? r.category : 'อื่นๆ';
   const notes = String(r.notes || text).slice(0, 200);
-  saveExpense({ amount, category, notes });
-  return `✅ บันทึกรายจ่าย\n💰 ${amount.toLocaleString('th-TH', { minimumFractionDigits: 2 })} บาท\n` +
-         `📂 ${category}\n📝 ${notes}`;
+  return _saveQuick({ amount, category, notes });
 }
 
 /** Called from LINE bot — returns text reply string. */

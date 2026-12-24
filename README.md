@@ -10,7 +10,7 @@ LINE ──► Cloudflare Worker (cloudflare-worker/worker.js) ──► Google 
 
 - **เว็บ:** https://thostz.github.io/rukphong-site/ (ไฟล์ใน `docs/`)
 - **Backend:** `google-apps-script/Code.gs` — วางใน Apps Script แล้ว Deploy เป็น Web app (Execute as: Me, Who has access: Anyone)
-  - Script Properties: `SPREADSHEET_ID`, `LINE_TOKEN`, `OS_TOKEN` (รหัส API ต้องตั้ง ไม่งั้นเว็บใช้ไม่ได้ หน้าเว็บจะถามครั้งเดียวต่อเครื่อง), `LINE_OWNER_ID` (บอทรับเฉพาะ LINE user ID นี้), `GEMINI_API_KEY`
+  - Script Properties: `SPREADSHEET_ID`, `LINE_TOKEN`, `OS_TOKEN` (รหัส API ต้องตั้ง ไม่งั้นเว็บใช้ไม่ได้ หน้าเว็บจะถามครั้งเดียวต่อเครื่อง), `LINE_OWNER_ID` (บอทรับเฉพาะ LINE user ID นี้), `GEMINI_API_KEY` (ข้อความสั้นใน LINE ใช้กฎในโค้ดก่อน เรียก Gemini เฉพาะที่ไม่รู้จัก เพิ่มคำได้ที่ `QUICK_WORDS`)
   - ปุ่มสแกนสลิปบนเว็บ: อ่าน QR + OCR ในเครื่อง (`docs/slip-reader.js`) ไม่ใช้ API แล้วเติมฟอร์มให้ตรวจก่อน Save
   - สลิปที่ส่งทาง LINE: ใช้ OCR ของ Drive (ฟรี มีจำกัดจำนวนครั้ง) ไม่ใช้ Gemini: Services → เพิ่ม **Drive API v2** (ชื่อ `Drive`) แล้วกด Run `getSS` หนึ่งครั้งเพื่ออนุญาต **ก่อน** Deploy
   - แก้โค้ดแล้วต้อง Deploy → Manage deployments → Edit → **New version** (URL เดิมไม่เปลี่ยน)
