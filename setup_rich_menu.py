@@ -6,7 +6,7 @@ import os
 import json
 import glob
 import requests
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -24,117 +24,111 @@ WEB_URL = "https://thostz.github.io/rukphong-site/"
 # ทุกปุ่มต้องเป็นข้อความที่บอท Apps Script (google-apps-script/Code.gs → buildReply) ตอบได้
 # การบันทึกต้องพิมพ์ครบในบรรทัดเดียว (เช่น "จ่าย 150 อาหาร") จึงให้ปุ่ม "คำสั่ง" แสดงวิธีพิมพ์
 ITEMS = [
-    {"icon": "money",        "label": "รายจ่ายวันนี้",   "action": {"type": "message", "text": "ดูรายจ่าย"},            "bg": "#1A9B9F", "fg": "#FFFFFF"},
-    {"icon": "chart",        "label": "รายจ่ายเดือนนี้", "action": {"type": "message", "text": "ดูรายจ่าย เดือนนี้"},   "bg": "#E07B54", "fg": "#FFFFFF"},
-    {"icon": "list_work",    "label": "งานค้าง",         "action": {"type": "message", "text": "ดูงาน"},                "bg": "#4A7ADB", "fg": "#FFFFFF"},
-    {"icon": "list_expense", "label": "โน้ตล่าสุด",      "action": {"type": "message", "text": "ดูโน้ต"},               "bg": "#6B5EA8", "fg": "#FFFFFF"},
-    {"icon": "globe",        "label": "เปิดแดชบอร์ด",    "action": {"type": "uri", "uri": WEB_URL},                    "bg": "#C0392B", "fg": "#FFFFFF"},
-    {"icon": "help",         "label": "คำสั่ง/วิธีบันทึก", "action": {"type": "message", "text": "help"},             "bg": "#555555", "fg": "#FFFFFF"},
+    {"icon": "money",        "label": "รายจ่ายวันนี้",   "action": {"type": "message", "text": "ดูรายจ่าย"},            "color": "#0D9488"},
+    {"icon": "chart",        "label": "รายจ่ายเดือนนี้", "action": {"type": "message", "text": "ดูรายจ่าย เดือนนี้"},   "color": "#EA580C"},
+    {"icon": "list_work",    "label": "งานค้าง",         "action": {"type": "message", "text": "ดูงาน"},                "color": "#2563EB"},
+    {"icon": "list_expense", "label": "โน้ตล่าสุด",      "action": {"type": "message", "text": "ดูโน้ต"},               "color": "#7C3AED"},
+    {"icon": "globe",        "label": "เปิดแดชบอร์ด",    "action": {"type": "uri", "uri": WEB_URL},                    "color": "#DB2777"},
+    {"icon": "help",         "label": "คำสั่ง/วิธีบันทึก", "action": {"type": "message", "text": "help"},             "color": "#475569"},
 ]
 
 
+SS = 2  # วาดใหญ่ 2 เท่าแล้วย่อลง เพื่อให้ขอบเรียบ
+BG, CARD, TEXT = "#EEF1F6", "#FFFFFF", "#1E293B"
+
+
 def find_thai_font(size: int) -> ImageFont.FreeTypeFont:
-    candidates = [
-        "C:/Windows/Fonts/THSarabunNew.ttf",
-        "C:/Windows/Fonts/thsarabunnew.ttf",
-        "C:/Windows/Fonts/Tahoma.ttf",
-        "C:/Windows/Fonts/tahoma.ttf",
-        "C:/Windows/Fonts/Arial.ttf",
-        "C:/Windows/Fonts/arial.ttf",
-        "C:/Windows/Fonts/calibri.ttf",
+    candidates = [  # (ไฟล์, index ของน้ำหนักตัวหนาใน .ttc)
+        ("/System/Library/Fonts/Supplemental/SukhumvitSet.ttc", 4),
+        ("/System/Library/Fonts/Supplemental/Thonburi.ttc", 1),
+        ("/System/Library/Fonts/Thonburi.ttc", 1),
+        ("C:/Windows/Fonts/LeelawUI.ttf", 0),
+        ("C:/Windows/Fonts/leelawdb.ttf", 0),
+        ("C:/Windows/Fonts/tahomabd.ttf", 0),
     ]
-    for path in candidates:
+    for path, index in candidates:
         if os.path.exists(path):
-            return ImageFont.truetype(path, size)
-    return ImageFont.load_default()
+            return ImageFont.truetype(path, size, index=index)
+    raise RuntimeError("ไม่พบฟอนต์ภาษาไทย — เพิ่ม path ฟอนต์ใน find_thai_font()")
 
 
-def draw_icon(draw: ImageDraw.Draw, kind: str, cx: int, cy: int, size: int, color: str):
-    """วาดไอคอนแต่ละแบบด้วย PIL shapes"""
-    s = size // 2
-    w = max(8, size // 12)
+def draw_icon(d: ImageDraw.ImageDraw, kind: str, cx: int, cy: int, u: float):
+    """ไอคอนเส้นสีขาวบนตาราง 24x24 (u = ขนาด 1 หน่วย)"""
+    w = round(2 * u)
 
-    if kind == "money":
-        # เหรียญ: วงกลมพร้อมตัว ฿
-        draw.ellipse([cx - s, cy - s, cx + s, cy + s], outline=color, width=w)
-        draw.ellipse([cx - s + w*2, cy - s + w*2, cx + s - w*2, cy + s - w*2], outline=color, width=w//2)
+    def pt(x, y):
+        return (cx + (x - 12) * u, cy + (y - 12) * u)
 
-    elif kind == "task":
-        # คลิปบอร์ด: สี่เหลี่ยมมีเส้น
-        pad = size // 5
-        draw.rectangle([cx - s + pad, cy - s, cx + s - pad, cy + s], outline=color, width=w)
-        for ly in [cy - s//2, cy, cy + s//2]:
-            draw.line([cx - s//2, ly, cx + s//2, ly], fill=color, width=w//2)
+    def line(*points):
+        xy = [pt(*p) for p in points]
+        d.line(xy, fill="white", width=w, joint="curve")
+        for x, y in (xy[0], xy[-1]):  # ปลายเส้นมน
+            d.ellipse([x - w / 2, y - w / 2, x + w / 2, y + w / 2], fill="white")
 
-    elif kind == "list_expense":
-        # รายการ: 3 เส้นแนวนอน + จุด
-        for j, ly in enumerate([cy - s//2, cy, cy + s//2]):
-            draw.ellipse([cx - s + 10, ly - w, cx - s + 10 + w*2, ly + w], fill=color)
-            draw.line([cx - s//2 + 10, ly, cx + s, ly], fill=color, width=w//2)
+    def box(x0, y0, x1, y1, r):
+        d.rounded_rectangle([pt(x0, y0), pt(x1, y1)], radius=r * u, outline="white", width=w)
 
-    elif kind == "list_work":
-        # งาน: checkmark list
-        for j, ly in enumerate([cy - s//2, cy, cy + s//2]):
-            bx = cx - s + 10
-            draw.rectangle([bx, ly - w*2, bx + w*3, ly + w*2], outline=color, width=max(4, w//2))
-            if j == 0:  # เฉพาะตัวแรก check
-                draw.line([bx, ly, bx + w, ly + w*2, bx + w*3, ly - w], fill=color, width=max(4, w//2))
-            draw.line([cx - s//2 + 20, ly, cx + s, ly], fill=color, width=w//2)
+    def circle(x, y, r, fill=False):
+        xy = [pt(x - r, y - r), pt(x + r, y + r)]
+        if fill:
+            d.ellipse(xy, fill="white")
+        else:
+            d.ellipse(xy, outline="white", width=w)
 
-    elif kind == "chart":
-        # แท่งกราฟ
-        bar_w = size // 5
-        heights = [s // 2, s, s * 3 // 4]
-        for j, bh in enumerate(heights):
-            bx = cx - s + j * (bar_w + size // 8) + size // 10
-            draw.rectangle([bx, cy + s - bh, bx + bar_w, cy + s], fill=color)
-        draw.line([cx - s, cy + s, cx + s, cy + s], fill=color, width=w)
-
-    elif kind == "globe":
-        # ลูกโลก: วงกลม + เส้นเมริเดียน + เส้นศูนย์สูตร
-        draw.ellipse([cx - s, cy - s, cx + s, cy + s], outline=color, width=w)
-        draw.ellipse([cx - s // 2, cy - s, cx + s // 2, cy + s], outline=color, width=max(4, w // 2))
-        draw.line([cx - s, cy, cx + s, cy], fill=color, width=max(4, w // 2))
-        draw.line([cx, cy - s, cx, cy + s], fill=color, width=max(4, w // 2))
-
+    if kind == "money":  # กระเป๋าเงิน
+        box(3, 6, 21, 20, 3)
+        line((5, 6), (16, 3), (17, 6))
+        circle(16.5, 13, 1.4, fill=True)
+    elif kind == "chart":  # กราฟแท่ง
+        line((4, 20), (20, 20))
+        line((7, 16), (7, 11))
+        line((12, 16), (12, 5))
+        line((17, 16), (17, 8))
+    elif kind == "list_work":  # เช็กลิสต์
+        for y in (6, 12, 18):
+            line((3, y), (4.8, y + 1.6), (8, y - 1.8))
+            line((12, y), (21, y))
+    elif kind == "list_expense":  # โน้ต
+        box(5, 3, 19, 21, 2.5)
+        for y, x1 in ((8, 15), (12, 15), (16, 12)):
+            line((9, y), (x1, y))
+    elif kind == "globe":  # แดชบอร์ด
+        for x0, y0, x1, y1 in ((3, 3, 11, 13), (13, 3, 21, 9), (13, 11, 21, 21), (3, 15, 11, 21)):
+            box(x0, y0, x1, y1, 1.8)
     elif kind == "help":
-        # วงกลม + เครื่องหมาย ?
-        draw.ellipse([cx - s, cy - s, cx + s, cy + s], outline=color, width=w)
-        # ก้าน ?
-        draw.arc([cx - s//2, cy - s//2 + w, cx + s//2, cy + w], start=220, end=350, fill=color, width=w)
-        draw.arc([cx - s//2, cy - s//2, cx + s//2, cy], start=200, end=360, fill=color, width=w)
-        draw.line([cx, cy + w, cx, cy + s//2], fill=color, width=w)
-        draw.ellipse([cx - w, cy + s//2 + w, cx + w, cy + s//2 + w*3], fill=color)
+        circle(12, 12, 10)
+        d.arc([pt(8.5, 6), pt(15.5, 13)], start=180, end=45, fill="white", width=w)
+        line((14.6, 11.8), (12, 13.6), (12, 14.4))
+        circle(12, 17.6, 1.3, fill=True)
 
 
 def make_image(out_path: str = "rich_menu.png"):
-    img = Image.new("RGB", (W, H), "#EEEEEE")
+    img = Image.new("RGB", (W * SS, H * SS), BG)
+    cells = [((i % COLS) * CW, (i // COLS) * CH) for i in range(len(ITEMS))]
+    pad, radius = 14 * SS, 52 * SS
+    cards = [[x * SS + pad, y * SS + pad, (x + CW) * SS - pad, (y + CH) * SS - pad] for x, y in cells]
+
+    # เงานุ่มใต้การ์ด
+    shadow = Image.new("L", img.size, 0)
+    sd = ImageDraw.Draw(shadow)
+    for x0, y0, x1, y1 in cards:
+        sd.rounded_rectangle([x0, y0 + 8 * SS, x1, y1 + 8 * SS], radius=radius, fill=45)
+    img.paste("#64748B", mask=shadow.filter(ImageFilter.GaussianBlur(12 * SS)))
+
     draw = ImageDraw.Draw(img)
+    font = find_thai_font(78 * SS)
+    badge = 196 * SS
 
-    font_label = find_thai_font(76)
-    font_small = find_thai_font(52)
+    for item, (x0, y0, x1, y1) in zip(ITEMS, cards):
+        draw.rounded_rectangle([x0, y0, x1, y1], radius=radius, fill=CARD)
+        cx = (x0 + x1) // 2
+        by = y0 + 46 * SS
+        draw.rounded_rectangle([cx - badge // 2, by, cx + badge // 2, by + badge],
+                               radius=60 * SS, fill=item["color"])
+        draw_icon(draw, item["icon"], cx, by + badge // 2, badge * 0.6 / 24)
+        draw.text((cx, y0 + 318 * SS), item["label"], font=font, fill=TEXT, anchor="mm")
 
-    for i, item in enumerate(ITEMS):
-        col = i % COLS
-        row = i // COLS
-        x0, y0 = col * CW, row * CH
-        x1, y1 = x0 + CW - 3, y0 + CH - 3
-
-        # พื้นหลัง gradient-like (สองสี)
-        draw.rectangle([x0 + 2, y0 + 2, x1, y1], fill=item["bg"], outline="#FFFFFF", width=6)
-
-        cx = x0 + CW // 2
-        cy = y0 + CH // 2
-
-        # ไอคอน (วาดด้วย shapes)
-        icon_size = CH // 3
-        draw_icon(draw, item["icon"], cx, cy - icon_size // 2, icon_size, "#FFFFFF")
-
-        # ชื่อเมนู
-        draw.text((cx, cy + icon_size), item["label"], font=font_label,
-                  fill=item["fg"], anchor="mm", stroke_width=0)
-
-    img.save(out_path, "PNG", optimize=True)
+    img.resize((W, H), Image.LANCZOS).save(out_path, "PNG", optimize=True)
     print(f"OK image saved: {out_path}")
     return out_path
 
